@@ -18,6 +18,7 @@ export default async function setup(): Promise<void> {
     throw new Error(
       `Could not prepare the test database at ${url.replace(/:[^:@/]+@/, ":***@")}. ` +
         `Is PostgreSQL running and does the database exist? (${String(error)})`,
+      { cause: error },
     );
   } finally {
     await pool.end();

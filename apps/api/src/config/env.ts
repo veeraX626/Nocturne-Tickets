@@ -1,0 +1,128 @@
+/**
+ * Runtime configuration, read once from the environment and validated with Zod.
+ *
+ * Everything the API needs to know about its surroundings lives here, so the
+ * rest of the code receives a typed {@link Config} and never reads process.env.
+ */
+import { z } from "zod";
+
+const EXAMPLE_SECRET = "change-me-to-a-long-random-secret-in-local-env";
+
+/** "3600", "45s", "30m", "2h" or "1d" as a number of seconds. */
+export function parseDuration(raw: string): number {
+  const match = /^(\d+)\s*([smhd]?)$/.exec(raw.trim());
+  const amount = match ? Number(match[1]) : NaN;
+  if (!match || !Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error(`"${raw}" is not a duration; use seconds or a number with s, m, h or d`);
+  }
+  const unit = { "": 1, s: 1, m: 60, h: 3600, d: 86_400 }[match[2] as "" | "s" | "m" | "h" | "d"];
+  return amount * unit;
+}
+
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value ? value : undefined));
+
+const whole = (fallback: number, min = 1, max = Number.MAX_SAFE_INTEGER) =>
+  z.coerce.number().int().min(min).max(max).default(fallback);
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: whole(4000, 1, 65_535),
+    DATABASE_URL: z
+      .string({ error: "DATABASE_URL is required: point it at a PostgreSQL database" })
+      .trim()
+      .min(1, "DATABASE_URL is required: point it at a PostgreSQL database")
+      .refine((url) => /^postgres(ql)?:\/\//.test(url), {
+        message: "DATABASE_URL must be a PostgreSQL URL (postgresql://...); in-memory and file databases are not supported",
+      }),
+    JWT_SECRET: z.string({ error: "JWT_SECRET is required" }).min(16, "JWT_SECRET must be at least 16 characters"),
+    JWT_EXPIRES_IN: z.string().default("1d"),
+    CORS_ORIGIN: z.string().default("http://localhost:5173,http://localhost:5174"),
+    BCRYPT_ROUNDS: whole(12, 4, 15),
+    LOGIN_ATTEMPTS: whole(10),
+    LOGIN_WINDOW_SECONDS: whole(900),
+    TRUST_PROXY: z.string().default("loopback"),
+    SEED_ADMIN_EMAIL: optionalText,
+    SEED_ADMIN_PASSWORD: optionalText,
+    SEED_ADMIN_NAME: z.string().trim().default("House Manager"),
+    PAYMENT_GATEWAY: z.enum(["sandbox", "stripe"]).default("sandbox"),
+    PAYMENT_CURRENCY: z.string().trim().toLowerCase().length(3).default("inr"),
+    HOLD_MINUTES: whole(10, 1, 60),
+    HOLD_SWEEP_SECONDS: whole(30, 1, 3600),
+    PUBLIC_WEB_URL: z.string().trim().url().default("http://localhost:5174"),
+    STRIPE_SECRET_KEY: optionalText,
+    STRIPE_WEBHOOK_SECRET: optionalText,
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "production" && (env.JWT_SECRET.length < 32 || env.JWT_SECRET === EXAMPLE_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["JWT_SECRET"],
+        message: "JWT_SECRET must be at least 32 random characters in production, not the example value",
+      });
+    }
+    if (env.PAYMENT_GATEWAY === "stripe" && (!env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["STRIPE_SECRET_KEY"],
+        message: "PAYMENT_GATEWAY=stripe needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET",
+      });
+    }
+  });
+
+export interface Config {
+  env: "development" | "test" | "production";
+  port: number;
+  databaseUrl: string;
+  jwt: { secret: string; expiresInSeconds: number };
+  corsOrigins: string[];
+  bcryptRounds: number;
+  login: { attempts: number; windowSeconds: number };
+  trustProxy: string;
+  seedAdmin: { email: string | undefined; password: string | undefined; name: string };
+  payments: {
+    gateway: "sandbox" | "stripe";
+    currency: string;
+    holdMinutes: number;
+    sweepSeconds: number;
+    publicWebUrl: string;
+    stripeSecretKey: string | undefined;
+    stripeWebhookSecret: string | undefined;
+  };
+}
+
+/** Validate the environment. Throws one readable error listing every problem. */
+export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((issue) => `  - ${issue.path.join(".") || "env"}: ${issue.message}`);
+    throw new Error(`Invalid configuration:\n${lines.join("\n")}`);
+  }
+  const env = parsed.data;
+  return {
+    env: env.NODE_ENV,
+    port: env.PORT,
+    databaseUrl: env.DATABASE_URL,
+    jwt: { secret: env.JWT_SECRET, expiresInSeconds: parseDuration(env.JWT_EXPIRES_IN) },
+    corsOrigins: env.CORS_ORIGIN.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    bcryptRounds: env.BCRYPT_ROUNDS,
+    login: { attempts: env.LOGIN_ATTEMPTS, windowSeconds: env.LOGIN_WINDOW_SECONDS },
+    trustProxy: env.TRUST_PROXY,
+    seedAdmin: { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD, name: env.SEED_ADMIN_NAME },
+    payments: {
+      gateway: env.PAYMENT_GATEWAY,
+      currency: env.PAYMENT_CURRENCY,
+      holdMinutes: env.HOLD_MINUTES,
+      sweepSeconds: env.HOLD_SWEEP_SECONDS,
+      publicWebUrl: env.PUBLIC_WEB_URL.replace(/\/$/, ""),
+      stripeSecretKey: env.STRIPE_SECRET_KEY,
+      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+    },
+  };
+}
