@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, func, or_, select, update
+from sqlalchemy.orm import Session, joinedload
 
 from nocturne.accounts.models import Account
 from nocturne.catalogue.models import Event
@@ -13,6 +13,7 @@ from nocturne.catalogue.service import CatalogueService
 from nocturne.problems import Conflict, Forbidden, NotFound
 from nocturne.reservations import seats
 from nocturne.reservations.models import Booking, BookingStatus
+from nocturne.reservations.schemas import BookingCriteria
 from nocturne.timekeeping import utcnow
 
 
@@ -84,6 +85,29 @@ class BookingService:
         )
         return self._session.scalars(query).all()
 
+    def booking_for(self, viewer: Account, booking_id: int) -> Booking:
+        """One booking, for the guest who made it or the box office.
+
+        Anyone else gets the same answer as for an id that does not exist,
+        so booking ids cannot be probed for other people's bookings.
+        """
+        booking = self._session.get(Booking, booking_id)
+        if booking is None or (booking.account_id != viewer.id and not viewer.is_admin):
+            raise NotFound(f"There is no booking with id {booking_id}.")
+        return booking
+
+    def overview(self, criteria: BookingCriteria) -> tuple[Sequence[Booking], int]:
+        """Every booking matching the criteria, newest first, one page at a time."""
+        matching = _matching(criteria)
+        total = self._session.scalar(select(func.count()).select_from(matching.subquery())) or 0
+        page = (
+            matching.options(joinedload(Booking.account))
+            .order_by(Booking.booked_at.desc(), Booking.id.desc())
+            .limit(criteria.limit)
+            .offset(criteria.offset)
+        )
+        return self._session.scalars(page).unique().all(), total
+
     def cancel(self, guest: Account, booking_id: int) -> Booking:
         now = utcnow()
         booking = self._session.get(Booking, booking_id)
@@ -120,6 +144,24 @@ class BookingService:
         self._session.commit()
         self._session.refresh(event)
         return event
+
+
+def _matching(criteria: BookingCriteria) -> Select[Booking]:
+    query = select(Booking).join(Account, Booking.account_id == Account.id)
+    if criteria.event_id is not None:
+        query = query.where(Booking.event_id == criteria.event_id)
+    if criteria.status is not None:
+        query = query.where(Booking.status == criteria.status.value)
+    if criteria.q:
+        text = criteria.q.strip()
+        query = query.where(
+            or_(
+                Booking.reference.icontains(text, autoescape=True),
+                Account.email.icontains(text, autoescape=True),
+                Account.full_name.icontains(text, autoescape=True),
+            )
+        )
+    return query
 
 
 def void_bookings(session: Session, event: Event) -> None:

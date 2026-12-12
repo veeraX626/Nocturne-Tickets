@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator
+from pydantic import BaseModel, BeforeValidator, Field
 
 from nocturne.catalogue.models import Category
 from nocturne.catalogue.schemas import Rupees
@@ -76,3 +76,40 @@ class BookingView(BaseModel):
                 withdrawn=event.withdrawn_at is not None,
             ),
         )
+
+
+class GuestView(BaseModel):
+    """Who made a booking, as the box office sees it. Never the password hash."""
+
+    id: int
+    full_name: str
+    email: str
+
+
+class GuestBookingView(BookingView):
+    guest: GuestView
+
+    @classmethod
+    def with_guest(cls, booking: Booking, now: datetime) -> GuestBookingView:
+        account = booking.account
+        return cls(
+            **BookingView.of(booking, now).model_dump(),
+            guest=GuestView(id=account.id, full_name=account.full_name, email=account.email),
+        )
+
+
+class BookingCriteria(BaseModel):
+    """Filters and paging for the box office's booking overview."""
+
+    event_id: int | None = None
+    status: BookingStatus | None = None
+    q: Annotated[str | None, Field(max_length=100)] = None
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+    offset: Annotated[int, Field(ge=0)] = 0
+
+
+class BookingPage(BaseModel):
+    items: list[GuestBookingView]
+    total: int
+    limit: int
+    offset: int

@@ -8,6 +8,7 @@ from enum import StrEnum
 from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from nocturne.accounts.models import Account
 from nocturne.catalogue.models import Event
 from nocturne.db import Base, Money, UTCDateTime
 from nocturne.timekeeping import utcnow
@@ -46,6 +47,8 @@ class Booking(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
     event: Mapped[Event] = relationship(lazy="joined")
+    # Loaded only where asked for (the box office overview), never by accident.
+    account: Mapped[Account] = relationship(lazy="raise")
 
     @property
     def is_confirmed(self) -> bool:

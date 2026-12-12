@@ -1,10 +1,19 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
 
 from nocturne.catalogue.schemas import EventView
 from nocturne.deps import Admin, Caller, DbSession
-from nocturne.reservations.schemas import BookingView, SeatTopUp, TicketRequest
+from nocturne.reservations.schemas import (
+    BookingCriteria,
+    BookingPage,
+    BookingView,
+    GuestBookingView,
+    SeatTopUp,
+    TicketRequest,
+)
 from nocturne.reservations.service import BookingService
 from nocturne.timekeeping import utcnow
 
@@ -26,6 +35,27 @@ def add_seats(event_id: int, top_up: SeatTopUp, db: DbSession, _admin: Admin) ->
 def my_bookings(db: DbSession, caller: Caller) -> list[BookingView]:
     now = utcnow()
     return [BookingView.of(b, now) for b in BookingService(db).bookings_of(caller)]
+
+
+@router.get("/bookings")
+def booking_overview(
+    criteria: Annotated[BookingCriteria, Query()], db: DbSession, _admin: Admin
+) -> BookingPage:
+    """Every booking with who made it, for the box office. Newest first, paged."""
+    now = utcnow()
+    bookings, total = BookingService(db).overview(criteria)
+    return BookingPage(
+        items=[GuestBookingView.with_guest(b, now) for b in bookings],
+        total=total,
+        limit=criteria.limit,
+        offset=criteria.offset,
+    )
+
+
+@router.get("/bookings/{booking_id}")
+def show_booking(booking_id: int, db: DbSession, caller: Caller) -> BookingView:
+    """One booking, for the guest who made it or the box office. Declared after ``/me``."""
+    return BookingView.of(BookingService(db).booking_for(caller, booking_id), utcnow())
 
 
 @router.post("/bookings/{booking_id}/cancel")
