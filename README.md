@@ -1,24 +1,26 @@
 # Nocturne
 
-**An evening programme you can book from.** Nocturne lists upcoming concerts, conferences, matches, plays, workshops and festivals, lets people book seats in a couple of taps, and gives the box-office team the tools to run the programme.
+**An evening programme you can book from.** Nocturne lists upcoming concerts, conferences, matches, plays, workshops and festivals, lets people book and pay for seats in a couple of taps, and gives the box-office team the tools to run the programme.
 
-The look is *house lights down*: the auditorium a minute before curtain. A velvet-dark house, cream programme type, one warm footlight colour for the action, and every event shown with a photograph of its kind. The next event you can still book opens the page with a live countdown, and a confirmed booking prints a paper ticket with a tear-off stub.
+The look is *house lights down*: the auditorium a minute before curtain. A velvet-dark house, cream programme type, one warm footlight colour for the action, and every event shown with a photograph of its kind. The next event you can still book opens the page with a live countdown, seats are held while you pay, and a paid booking prints a paper ticket with a tear-off stub.
 
 ![What's on](docs/screenshots/02-whats-on.png)
 
 | Layer | Stack |
 | --- | --- |
-| API | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, PyJWT, bcrypt |
-| Database | SQLite file for local development, PostgreSQL 17 in Docker and CI |
+| API | Node.js 22, Express 5, TypeScript, Zod 4, node-postgres, bcryptjs, jsonwebtoken, helmet |
+| Database | PostgreSQL 16, always: a local server in development, a container in Docker, a service in CI. No in-memory or file database anywhere |
+| Payments | A built-in sandbox gateway with test cards and a bank one-time-password step, or Stripe Checkout in test mode, behind one gateway port |
 | Web | React 19, TypeScript, Tailwind CSS 4, Vite, wouter, TanStack Query, Zustand |
-| Tests | pytest (132 tests, 97.9% coverage), Vitest + Testing Library + MSW (82 tests, 92.6% lines), Playwright end to end against the real API (9) |
-| Delivery | Docker images, Caddy, Docker Compose, GitHub Actions |
+| Tests | Vitest + Supertest against real PostgreSQL (183 tests, 94.5% statements), Vitest + Testing Library + MSW (94 tests, 93.7% lines), Playwright against the real stack (12) |
+| Delivery | npm workspaces, multi-stage Docker images, Nginx, Docker Compose with migrations and backups, GitHub Actions |
 
 ## Contents
 
 - [What you can do](#what-you-can-do)
 - [Run it locally](#run-it-locally)
 - [Run the whole stack in Docker](#run-the-whole-stack-in-docker)
+- [Payments](#payments)
 - [How it is built](#how-it-is-built)
 - [API](#api)
 - [Business rules and where they live](#business-rules-and-where-they-live)
@@ -30,6 +32,8 @@ The look is *house lights down*: the auditorium a minute before curtain. A velve
 - [Screenshots](#screenshots)
 - [My AI Usage](#my-ai-usage)
 
+More detail lives in [`docs/`](docs): [API reference](docs/api.md), [architecture](docs/architecture.md), [testing and delivery](docs/testing-and-delivery.md), [Docker](docs/dockerization.md) and the [test report](docs/TEST-REPORT.md).
+
 ## What you can do
 
 **As a guest**
@@ -37,73 +41,96 @@ The look is *house lights down*: the auditorium a minute before curtain. A velve
 - Create an account or sign in, with a button to show the password you typed. The session survives a reload and ends cleanly when the token expires.
 - See what's on: the next bookable event full width with a countdown to the doors, then photo cards by month, soonest first, each with its date, price and seats left.
 - Narrow it down: pick one or more categories, type a name, venue or code, and fill in "at [venue] between [date] and [date], up to ₹[price]". Filters live in the address bar, so a search can be shared as a link.
-- Book: choose how many tickets with the **−** and **+** buttons, see the total before confirming ("Booking fee: None"), and get a reference such as `K7QF-2MXD`. **Book** switches to **Sold out** or **Started** (at the exact minute the event starts) and is disabled.
-- My tickets: your name and email, the tickets you hold, and every booking with its reference and status, sorted into **All / Upcoming / Past / Cancelled**. **Cancel booking** asks for confirmation in place, and only appears while cancelling is still allowed.
+- Book: choose how many tickets with the **−** and **+** buttons and see the total before confirming ("Booking fee: None"). The seats are then **held for ten minutes** while you pay, with the countdown on screen. Pay by card (a test card fills in with one tap), answer your bank's one-time password if it asks, and get a reference such as `K7QF-2MXD`. Free events confirm straight away.
+- My tickets: your name and email, the tickets you hold, and every booking with its reference, status and how it was paid, sorted into **All / Upcoming / Past / Cancelled**. A hold you walked away from says **Awaiting payment** with a **Complete payment** button. **Cancel booking** asks for confirmation in place; a paid booking is refunded in full, and the pass says where the money went.
 
 **As the box-office team (admins)**
 
 - See every event, past ones included, in one table.
-- Schedule a new event, edit an event's details, or delete it (its bookings are cancelled and guests keep a record).
+- Schedule a new event, edit an event's details, or delete it: its bookings are cancelled, paid ones refunded, and guests keep a record.
 - Add seats to an event, which re-opens it if it was sold out.
-- See every booking with the guest's name and email: search by reference, name or email, filter by status or event (each event row opens its own bookings), 25 to a page. The headline figures include the server's count of confirmed bookings.
+- See every booking with the guest's name and email: search by reference, name or email, filter by status (awaiting payment, confirmed, cancelled, expired) or event, 25 to a page.
+- Read any payment's ledger through the API: every charge, decline, bank challenge, refund and void, in order.
 
 ## Run it locally
 
-You need **Python 3.12+** and **Node.js 22+**. No database server is needed locally: the API creates a SQLite file.
-
-### 1. API on http://localhost:8000
+You need **Node.js 20+** (22 recommended) and **PostgreSQL 16** running locally (any recent version works).
 
 ```bash
-cd api
-python -m venv .venv
-# Windows:   .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env            # Windows PowerShell: Copy-Item .env.example .env
-uvicorn --factory nocturne.main:create_app --reload --port 8000
+npm install                                   # installs both workspaces from the root
+
+# Create the two databases (once). Adjust the user to your installation.
+psql -U postgres -c "CREATE DATABASE nocturne"
+psql -U postgres -c "CREATE DATABASE nocturne_test"
+
+cp apps/api/.env.example apps/api/.env        # Windows PowerShell: Copy-Item apps/api/.env.example apps/api/.env
+npm run db:migrate                            # applies migrations/0001 … 0005
+npm run db:seed                               # the box office account and ten demo events, dated from today
+
+npm run dev:api                               # API on http://localhost:4000 (migrates first)
+npm run dev:web                               # web app on http://localhost:5174
 ```
 
-On start-up the API runs its migrations, creates the house admin from `.env` and, with `NOCTURNE_SEED_DEMO=true`, loads ten demo events dated from today. Interactive API docs are at http://localhost:8000/docs.
-
-### 2. Web app on http://localhost:5173
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-Vite forwards `/api` to the API, so open http://localhost:5173 and either create an account or sign in as the house admin:
+Vite forwards `/api` to the API, so open http://localhost:5174 and either create an account or sign in as the box office:
 
 | Account | Email | Password |
 | --- | --- | --- |
 | Admin (box office) | `host@nocturne.app` | `Backstage#2026` |
 
-These come from `api/.env.example`. Change them anywhere other than your own machine.
+These come from `apps/api/.env.example`. Change them anywhere other than your own machine. The API refuses to start while a migration is pending, and refuses a `DATABASE_URL` that is not PostgreSQL.
+
+| Root script | Does |
+| --- | --- |
+| `npm run dev:api` / `dev:web` | Run the API (watch mode) / the Vite dev server |
+| `npm run db:migrate` / `db:seed` | Apply pending migrations / add the admin and demo programme (safe to repeat) |
+| `npm test` | API and web suites |
+| `npm run test:api` / `test:web` / `test:e2e` | One suite at a time |
+| `npm run typecheck` / `lint` / `build` | Across both workspaces (and the e2e specs) |
+
+The configuration, all from the environment, is listed in [`apps/api/.env.example`](apps/api/.env.example) and validated with Zod at start-up; the full table is in [docs/dockerization.md](docs/dockerization.md#configuration).
 
 ## Run the whole stack in Docker
 
 ```bash
-cp .env.example .env     # then replace every value
-docker compose up --build
+cp .env.docker.example .env      # then set POSTGRES_PASSWORD, JWT_SECRET and SEED_ADMIN_PASSWORD
+docker compose up --build -d
+docker compose --profile seed run --rm seed     # optional: box office account + demo programme
 ```
 
-Open http://localhost:8080. Caddy serves the app and forwards `/api` to the API container, which talks to PostgreSQL. Data lives in the `pgdata` volume; `docker compose down --volumes` removes it.
+Open http://localhost:8080. Compose starts PostgreSQL 16, waits for it to be healthy, runs the migrations once, starts the API when they succeed, and starts Nginx (the built web app plus a proxy for `/api`) when the API is healthy. A `db-backup` service writes a `pg_dump` into `./backups` every day; `scripts/db/restore.sh` puts one back. See [docs/dockerization.md](docs/dockerization.md).
 
-### Configuration
+## Payments
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `NOCTURNE_DATABASE_URL` | `sqlite:///./nocturne.sqlite3` | Any SQLAlchemy URL, e.g. `postgresql+psycopg://user:pass@host/db` |
-| `NOCTURNE_JWT_SECRET` | development-only value | Signing key for access tokens. The development value is refused unless the database is a local SQLite file, so a deployment cannot start without a real one |
-| `NOCTURNE_TOKEN_TTL_MINUTES` | `120` | How long a sign-in lasts |
-| `NOCTURNE_CORS_ORIGINS` | `http://localhost:5173` | Comma-separated origins allowed to call the API |
-| `NOCTURNE_ADMIN_EMAIL` / `_PASSWORD` / `_NAME` | unset | House admin, created or updated on every start |
-| `NOCTURNE_SEED_DEMO` | `false` | Load the demo programme into an empty catalogue |
-| `NOCTURNE_SCHEMA_MODE` | `migrate` | `migrate` (Alembic), `create` (tests) or `none` |
-| `NOCTURNE_BCRYPT_ROUNDS` | `12` | Password hashing cost |
-| `NOCTURNE_LOGIN_ATTEMPTS` | `10` | Wrong passwords allowed per account and client inside the window |
-| `NOCTURNE_LOGIN_WINDOW_SECONDS` | `900` | The sign-in throttle's window |
+A booking for a priced event is **held**, not confirmed: the seats are taken off sale at once (so nobody can buy them out from under you) and a payment is opened. The booking is confirmed only when the money is in. If the hold runs out, a sweeper puts the seats back on sale.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: book (priced event)
+  [*] --> confirmed: book (free event)
+  pending --> confirmed: payment succeeded
+  pending --> expired: hold ran out (seats back on sale)
+  pending --> cancelled: guest cancels (payment voided)
+  confirmed --> cancelled: guest cancels / event withdrawn (full refund)
+```
+
+`PAYMENT_GATEWAY` chooses how the money moves:
+
+- **`sandbox`** (default): a built-in gateway that behaves like a card processor's test mode. Cards are checked with the Luhn digit and answered by number:
+
+  | Card | Result |
+  | --- | --- |
+  | `4242 4242 4242 4242`, `5555 5555 5555 4444` | approved |
+  | `4000 0027 6000 3184` | the bank asks for a one-time password: `123456` (three tries) |
+  | `4000 0000 0000 0002` | declined |
+  | `4000 0000 0000 9995` | insufficient funds |
+  | `4000 0000 0000 0069` | expired card |
+  | `4000 0000 0000 0127` | incorrect CVC |
+
+  Any future expiry and any 3-digit CVC. Card numbers and CVCs are used once and never stored; a payment keeps only the brand and last four digits.
+
+- **`stripe`**: Stripe Checkout in test mode. The guest pays on Stripe's hosted page, so no card data reaches Nocturne. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, point a webhook (or `stripe listen --forward-to localhost:4000/api/payments/webhooks/stripe`) at the API, and the booking confirms when Stripe's signed `checkout.session.completed` arrives. The return page also asks the API to check with Stripe, so it does not have to wait for the webhook.
+
+Either way, every state change is written to an append-only ledger in the same transaction, refunds carry a stable idempotency key so a retry never refunds twice, and a payment that lands after its hold ran out re-takes the seats if they are still free or is refunded at once if they are not.
 
 ## How it is built
 
@@ -112,76 +139,84 @@ flowchart LR
   subgraph Browser
     UI["React SPA<br/>wouter · TanStack Query · Zustand"]
   end
-  subgraph Edge["Caddy (Docker) / Vite proxy (dev)"]
+  subgraph Edge["Nginx (Docker) / Vite proxy (dev)"]
     P["/api/* → API<br/>everything else → index.html"]
   end
-  subgraph API["FastAPI"]
-    R["routers<br/>(HTTP only)"] --> S["services<br/>(business rules)"]
-    S --> M["SQLAlchemy models<br/>+ guarded UPDATEs"]
+  subgraph API["Express API"]
+    R["routes + Zod validators<br/>(HTTP only)"] --> S["services<br/>(business rules)"]
+    S --> Port["repository ports"] --> PG["PostgreSQL repositories<br/>+ unit of work"]
+    S --> G["payment gateway port"]
   end
-  DB[("SQLite file<br/>or PostgreSQL")]
-  UI -->|"JSON + Bearer JWT"| P --> R
-  M --> DB
+  G --> SB["sandbox gateway"]
+  G --> ST["Stripe Checkout"]
+  DB[("PostgreSQL 16")]
+  UI -->|"JSON + Bearer JWT<br/>+ Idempotency-Key"| P --> R
+  PG --> DB
+  ST -.->|"signed webhooks"| R
 ```
 
-The API is organised by **business capability**, not by technical layer. Each capability owns its models, schemas, service and router:
-
 ```
-api/nocturne/
-  accounts/       Account model, PasswordHasher, TokenIssuer, AccountService, /api/auth
-  catalogue/      Event model, EventDraft, SearchCriteria, CatalogueService, /api/events
-  reservations/   Booking model, seats.py (guarded seat moves), BookingService, booking routes
-  problems.py     RFC 9457 problem responses; domain code raises, handlers translate
-  db.py           Base, UTCDateTime and Money column types, engine and sessions
-  deps.py         FastAPI dependencies: session, current account, admin guard
-  migrations/     Alembic environment and versions
-  seeding.py      the demo programme
-web/src/
-  app/            routes and the shell (glass top bar, tab bar on phones)
-  features/       session, programme, booking, tickets, boxoffice
-  lib/            HTTP client, API calls, money, dates, categories, types
-  ui/             Stepper (− / +), fields (password with show / hide), tabs, buttons, sheet, modal, cover photo, ticket perforation, barcode
-  test/           MSW fake API, fixtures, render helper
-web/e2e/          Playwright journeys against the real API
+apps/api/
+  migrations/       plain SQL, applied in order, checksummed (0001 accounts … 0005 idempotency keys)
+  src/config/       env.ts: the whole configuration, validated with Zod
+  src/db/           pool, withTransaction, the migration runner
+  src/domain/       plain types and rules: events, bookings, payments, money in paise, the clock, problems
+  src/repositories/ ports.ts (interfaces) and pg/ (SQL implementations, the unit of work)
+  src/payments/     the gateway port, the sandbox gateway, the Stripe Checkout adapter, card checks
+  src/services/     auth, catalogue, bookings, payments, the hold sweeper, the demo seed
+  src/security/     password hashing, tokens, the sign-in throttle
+  src/validators/   a Zod schema for every request body and query
+  src/http/         the Express app, routes, middleware (auth, errors, idempotency), presenters
+  src/container.ts  the composition root: the one place that picks implementations
+  tests/            unit/, integration/ (against a real PostgreSQL database), support/
+apps/web/src/
+  app/              routes and the shell (glass top bar, tab bar on phones)
+  features/         session, programme, booking (sheet and payment step), tickets, boxoffice
+  lib/              HTTP client, API calls, money, dates, cards, categories, types
+  ui/               Stepper (− / +), fields, tabs, buttons, sheet, modal, cover photo, perforation, barcode
+  test/             MSW fake API, fixtures, render helper
+tests/e2e/          Playwright journeys against the real API and database
+docker/, scripts/db/, compose.yaml
 ```
 
-Dependencies point one way: `reservations` uses `catalogue` and `accounts`; the catalogue never imports reservations. When an event is withdrawn, the catalogue calls the listeners it was given, and reservations registers one that cancels the bookings in the same transaction.
+Services depend on ports (`UnitOfWork`, `PaymentGateway`, `Clock`, `PasswordHasher`), never on PostgreSQL or Stripe directly; `container.ts` wires the real ones, and tests swap in a fixed clock or a misbehaving gateway. More in [docs/architecture.md](docs/architecture.md).
 
 ## API
 
-Every route except `/api/health`, `/api/auth/register` and `/api/auth/login` needs `Authorization: Bearer <token>`. JSON uses snake_case; prices are rupees as numbers (`1250.5`).
+Every route except `/api/health`, `/api/auth/register`, `/api/auth/login` and the gateway webhook needs `Authorization: Bearer <token>`. JSON uses snake_case; prices are rupees as numbers (`1250.5`). The full reference, with every body and problem type, is in **[docs/api.md](docs/api.md)**.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
-| GET | `/api/health` | anyone | Liveness plus a database round-trip |
+| GET | `/api/health` | anyone | Liveness plus a database round trip |
 | POST | `/api/auth/register` | anyone | `{full_name, email, password}` → `201 {access_token, token_type, expires_in, user}` |
-| POST | `/api/auth/login` | anyone | `{email, password}` → same shape. `429` with `Retry-After` after too many wrong passwords |
+| POST | `/api/auth/login` | anyone | Same shape. `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | signed in | The current account |
 | GET | `/api/events` | signed in | Upcoming events, soonest first. Admins may add `?include_past=true` |
 | GET | `/api/events/search` | signed in | `q`, `name`, `venue`, `category` (repeatable), `date_from`, `date_to`, `price_min`, `price_max` |
 | GET | `/api/events/{id}` | signed in | One event |
-| POST | `/api/events` | admin | `{code, name, venue, category, starts_at, price, seats_available, description?}` → `201` + `Location` |
-| PUT | `/api/events/{id}` | admin | Replace the descriptive fields (seat counts only change through bookings and add-seats) |
-| DELETE | `/api/events/{id}` | admin | Withdraw the event → `204` |
+| POST | `/api/events` | admin | Schedule an event → `201` + `Location` |
+| PUT | `/api/events/{id}` | admin | Replace the descriptive fields |
+| DELETE | `/api/events/{id}` | admin | Withdraw it; bookings are cancelled and refunded → `204` |
 | POST | `/api/events/{id}/add-seats` | admin | `{seats: 50}` |
-| POST | `/api/events/{id}/book` | signed in | `{tickets: 2}` → `201` booking |
+| POST | `/api/events/{id}/book` | signed in | `{tickets: 2}` → `201` booking: `pending` with a `payment` and `hold_expires_at`, or `confirmed` if free. Honours `Idempotency-Key` |
+| POST | `/api/payments/{id}/confirm` | the booker | `{card: {number, exp_month, exp_year, cvc, holder?}}` or `{otp}` → the booking. Honours `Idempotency-Key` |
+| POST | `/api/payments/{id}/sync` | the booker | Ask the gateway how the payment stands (after Stripe's page) |
+| GET | `/api/payments/{id}/ledger` | admin | Every charge, decline, challenge, refund and void |
+| POST | `/api/payments/webhooks/stripe` | Stripe | Signed webhook (raw body) |
 | GET | `/api/bookings/me` | signed in | Your bookings, newest first |
-| GET | `/api/bookings/{id}` | the booker or an admin | One booking. Anyone else gets the same `404` as for an id that does not exist |
-| GET | `/api/bookings` | admin | Every booking with `guest {id, full_name, email}`, newest first. Filters: `event_id`, `status`, `q` (reference, name or email). Paging: `limit` (1–100, default 50), `offset` → `{items, total, limit, offset}` |
-| POST | `/api/bookings/{id}/cancel` | the booker | Cancel your booking |
+| GET | `/api/bookings/{id}` | the booker or an admin | One booking; anyone else gets the same `404` as for an id that does not exist |
+| GET | `/api/bookings` | admin | Every booking with its guest. Filters `event_id`, `status`, `q`; paging `limit`, `offset` |
+| POST | `/api/bookings/{id}/cancel` | the booker | Cancel: an unpaid hold is voided, a paid booking refunded |
 
-Categories: `concert`, `conference`, `sports`, `theatre`, `workshop`, `festival`. Dates take an ISO instant with an offset (`2027-01-15T19:30:00+05:30`); in search, a bare date (`2027-01-15`) means that whole day in UTC.
-
-Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents:
+Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a stable `type`:
 
 ```json
 {
-  "type": "urn:nocturne:problem:not-enough-seats",
-  "title": "Conflict",
-  "status": 409,
-  "detail": "Only 3 seats are left for RAGA-MID.",
-  "seats_available": 3,
-  "requested": 5
+  "type": "urn:nocturne:problem:payment-declined",
+  "title": "Payment Required",
+  "status": 402,
+  "detail": "Your card was declined.",
+  "decline_code": "card_declined"
 }
 ```
 
@@ -191,78 +226,87 @@ Validation failures are `422` with an `errors` list of `{field, message}`, which
 
 | Rule | Enforced in | Response |
 | --- | --- | --- |
-| Event codes are unique (ignoring case) | `CatalogueService._refuse_taken_code` + a partial unique index on live events | `409 event-code-taken` |
-| A deleted event's code can be reused | soft delete (`withdrawn_at`) + the index only covers live events | |
-| Ticket count is a whole number ≥ 1 | `TicketRequest` (rejects `2.5`, `"2"`, `true`, `null`) | `422` "tickets must be a whole number of at least 1" |
-| No more tickets than seats left | `BookingService.book`, then `seats.take`'s guarded `UPDATE … WHERE seats_available >= n` | `409 not-enough-seats` / `409 sold-out` |
-| Seats never change on a refused request | the guarded update is the only write, inside the same transaction | |
-| Events that have started can't be booked | `Event.has_started` + the guarded update's `starts_at > now` | `409 event-started` |
-| Booking record | user, event, tickets, unit price snapshot, total, `booked_at`, status, reference | `201` |
-| Only the booker can cancel (admins included) | `BookingService.cancel` | `403` |
-| Only before the event starts | same | `409 event-started` |
-| Not twice | status check + a guarded status update | `409 already-cancelled` |
-| Cancelling returns the seats | `seats.give_back` in the same transaction | |
-| A booking is visible to its booker and the box office only | `BookingService.booking_for` | `404` for anyone else |
-| The booking overview is for the box office | `admin_account` dependency | `403` for guests, `401` without a token |
-| Repeated wrong passwords slow down | `LoginThrottle` per account and client | `429 too-many-attempts` + `Retry-After` |
+| Event codes are unique (ignoring case) among live events | `CatalogueService` + the partial unique index `events_live_code_key` | `409 event-code-taken` |
+| A deleted event's code can be reused | soft delete (`withdrawn_at`); the index covers live events only | |
+| Ticket count is a whole number ≥ 1 | `ticketRequestSchema` (rejects `2.5`, `"2"`, `true`, `null`) | `422` "tickets must be a whole number of at least 1" |
+| No more tickets than seats left, never oversold | `BookingService.book` → `EventRepository.takeSeats`: one `UPDATE … SET seats_available = seats_available - n WHERE seats_available >= n AND starts_at > now` | `409 not-enough-seats` / `409 sold-out` |
+| Events that have started can't be booked | the same guarded update | `409 event-started` |
+| Priced bookings hold their seats until paid | `BookingService.book` (status `pending`, `hold_expires_at`) | `201` with a payment |
+| A lapsed hold gives its seats back | `HoldSweeper` (`FOR UPDATE SKIP LOCKED`), and lapsed holds read as `expired` at once | |
+| A payment is charged at most once | the payment row is locked and its state checked before charging; `Idempotency-Key` replays retries | `409 already-paid` |
+| Card details are never stored | `PaymentService` passes them to the gateway and keeps brand and last four only | |
+| Only the booker can pay for or cancel a booking (admins included) | `PaymentService`, `BookingService.cancel` | `404` / `403` |
+| Not after the event starts, not twice | `BookingService.cancel` under `FOR UPDATE OF b, e` | `409 event-started` / `409 already-cancelled` |
+| Cancelling returns the seats and refunds a paid booking in full | the same transaction returns seats; the refund follows with a stable idempotency key, retried by the sweeper if the gateway is down | payment `refunded` or `refund_pending` |
+| Withdrawing an event cancels, refunds or voids all its bookings | a catalogue listener inside the withdrawal transaction, refunds after commit | |
+| Every money movement is on record | `payment_transactions`, written in the same transaction as the state change | |
+| Webhooks are genuine and applied once | Stripe signature check over the raw body; `webhook_events` deduplicates | `400 invalid-signature` |
+| Bookings are visible to their booker and the box office only | `BookingService.bookingFor` | `404` for anyone else |
+| The booking overview and ledgers are for the box office | `authorize("admin")` | `403` for guests, `401` without a token |
+| Repeated wrong passwords slow down | `LoginThrottle`, counted in the database per account and client | `429 too-many-attempts` + `Retry-After` |
 
 ## Security
 
-- **Passwords** are hashed with bcrypt (cost 12) and never returned. A wrong password and an unknown email get the same answer.
-- **Tokens** are HS256 JWTs with an expiry. The account is re-read on every request, so removing an account or its admin rights takes effect at once. The development signing key is refused outside a local SQLite database.
-- **Authorisation is on the server.** Admin routes use one `admin_account` dependency; the web app hiding the box office is a convenience, not the guard (an end-to-end test checks the API refuses a guest). Bookings are owner-only, and other people's booking ids answer `404`, not `403`, so they reveal nothing.
-- **Guessing is slowed:** past 10 wrong passwords for one account from one client in 15 minutes, sign-in answers `429` until the window passes. The count lives in the API process; several API processes would need a shared store.
-- **No string-built SQL.** Every query goes through SQLAlchemy with bound parameters, and the text searches escape `%` and `_`.
-- **Headers:** the API sends `nosniff`, `DENY` framing and a strict referrer policy. Caddy adds a Content-Security-Policy that allows scripts, styles, fonts, images and API calls from the app's own origin only.
-- **Secrets** come from the environment. `compose.yaml` refuses to start without `POSTGRES_PASSWORD`, `NOCTURNE_JWT_SECRET` and `NOCTURNE_ADMIN_PASSWORD`, and there is no public way to become an admin.
-- **Dependencies** are audited in CI with `pip-audit` and `npm audit`.
+- **Passwords** are hashed with bcrypt (cost 12, after a SHA-256 step so long passphrases are not truncated) and never returned. A wrong password and an unknown email get the same answer and take the same time.
+- **Tokens** are HS256 JWTs with an expiry. The account is re-read on every request, so removing an account or its admin rights takes effect at once. In production the API refuses a signing key shorter than 32 characters or the example one.
+- **Authorisation is on the server.** Admin routes use one `authorize("admin")` guard; the web app hiding the box office is a convenience (an end-to-end test checks the API refuses a guest). Other people's bookings and payments answer `404`, so they reveal nothing.
+- **Payments:** card numbers and CVCs are used for one request and never written anywhere; with Stripe they never reach the API at all. Stripe webhooks are verified against the raw body with the webhook secret before anything is read from them.
+- **Guessing is slowed:** past 10 wrong passwords for one account from one client in 15 minutes, sign-in answers `429`. The count lives in PostgreSQL, so it holds across several API processes.
+- **No string-built SQL.** Every query uses bound parameters, and text searches escape `%`, `_` and `\`.
+- **Headers:** helmet on the API (`nosniff`, `DENY` framing, a strict referrer policy, no `X-Powered-By`); Nginx adds a Content-Security-Policy that allows scripts, styles, fonts, images and API calls from the app's own origin only.
+- **Secrets** come from the environment. `compose.yaml` refuses to start without `POSTGRES_PASSWORD` and `JWT_SECRET`, the seed job without an admin password, and there is no public way to become an admin.
+- **Containers** run as unprivileged users (`node`, unprivileged Nginx) and ship no compilers. Runtime dependencies are audited in CI with `npm audit`.
 
 ## Tests
 
 ```bash
-cd api && pytest --cov          # 132 tests, 97.9% coverage, floor 90%
-cd web && npm run coverage      # 82 tests, 92.6% lines
-cd web && npm run e2e           # 9 Playwright journeys against a real API
+npm run test:api          # 183 tests against PostgreSQL (TEST_DATABASE_URL), 94.5% statements
+npm run test:web          # 94 component and unit tests, 93.7% lines
+npm run test:e2e          # 12 Playwright journeys against the real API and database
 ```
 
-The end-to-end suite starts its own FastAPI process on a fresh SQLite file and its own Vite server on spare ports, so it runs beside a dev server. Locally it uses an installed Chrome or Edge if you set `E2E_CHANNEL=chrome` or `msedge`; otherwise run `npx playwright install chromium` once.
+The API suite runs against a real PostgreSQL database (`nocturne_test`): global setup rebuilds the schema through the migrations, and every test starts from empty tables. Time is a fixed clock the tests move by hand, which is how holds expire and events start on cue. The payment tests use the sandbox gateway and a deliberately unreliable one, and the Stripe tests use a recording fake of the Stripe client with real webhook signatures.
+
+The end-to-end suite empties a dedicated `nocturne_e2e` database, migrates and seeds it, and starts the API and Vite on spare ports, so it runs beside a dev server. Locally it can use an installed browser: `E2E_CHANNEL=msedge npm run test:e2e` (or `chrome`); otherwise run `npx playwright install chromium` once.
 
 The full report, with what each file covers, is in **[docs/TEST-REPORT.md](docs/TEST-REPORT.md)**.
 
-Work went **red → green → refactor**: every feature starts with a `test(...)` commit whose tests fail, followed by the `feat(...)` commit that makes them pass, and `refactor(...)` commits that change structure without changing behaviour. `git log --oneline` tells the story, including a bug found by using the app in a browser (dialogs closing themselves under React StrictMode), which got its own failing test before the fix.
+Work went **red → green → refactor**: every feature starts with a `test(...)` commit whose tests fail, followed by the `feat(...)` commit that makes them pass. Each piece of the rewrite lives on its own feature branch (accounts, catalogue, search, bookings, payments, Stripe, idempotency, checkout, end to end, Docker, CI, docs), so `git log` tells the story a step at a time.
 
 ## Pipeline
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` or a `feature/**` branch and on pull requests:
 
-1. **api (sqlite)** and **api (postgres)**: ruff lint and format check, strict mypy, and the full pytest suite with coverage, once on SQLite and once against a PostgreSQL 17 service.
-   The SQLite job also runs `pip-audit` on the dependencies.
-2. **web**: `npm audit` on runtime dependencies, ESLint, TypeScript, Vitest with coverage thresholds, production build.
-3. **end-to-end**: Playwright in Chromium against a real FastAPI process: the guest and box-office journeys, authorisation, a 40-guest race for five seats, and phone layouts.
-4. **compose smoke test**: builds both images, starts PostgreSQL + API + Caddy with health-gated start-up, then checks through Caddy: the SPA shell and its Content-Security-Policy, the API health, an admin sign-in, the demo programme, and that the booking overview answers the admin and refuses a guest.
+1. **checks**: TypeScript across the API, the web app and the e2e specs; ESLint; `npm audit` of runtime dependencies.
+2. **api tests**: the Vitest suite with coverage thresholds against a PostgreSQL 16 service container.
+3. **web tests and build**: Vitest with Testing Library and MSW, then the production builds.
+4. **end to end**: Playwright in Chromium against the real API on PostgreSQL 16, including the payment journeys and a 40-guest race for five seats.
+5. **compose smoke test**: builds both images, brings up database, migrations, API and Nginx, seeds, checks health, the Content-Security-Policy and an admin sign-in through Nginx, and takes a backup.
 
-JUnit and coverage reports, and the Playwright report with traces, are uploaded as build artifacts.
+JUnit and coverage reports, and the Playwright report with traces on failure, are uploaded as build artifacts.
 
 ## Decisions worth knowing
 
-- **Guarded updates instead of read-then-write.** Seats move only through `UPDATE … WHERE` statements that re-check the rule at write time and report how many rows changed. This holds on SQLite and PostgreSQL without explicit locks, and tests fire 100 concurrent bookings at ten seats in-process, and 40 at five seats over real HTTP, to prove it.
-- **Money in whole paise.** Prices are `Decimal` in Python and integers in the database (a `Money` column type), so totals are exact on every backend.
-- **Instants in UTC, always aware.** The `UTCDateTime` column type refuses naive datetimes and hands back aware UTC values, so comparisons never mix zones.
-- **Soft delete for events.** Bookings keep pointing at a real row, guests still see what happened, and the code is free again.
-- **The account is re-read on every request.** Deleting an account or removing admin rights takes effect immediately, not when a token expires.
+- **PostgreSQL everywhere.** The configuration refuses anything but a `postgres://` URL, and tests run against a real server, so what is tested is what runs.
+- **Guarded updates instead of read-then-write.** Seats move only through `UPDATE … WHERE` statements that re-check the rule at write time. Tests fire 100 concurrent bookings at ten seats and five simultaneous cancellations at one booking, and the e2e suite races 40 guests over real HTTP.
+- **One lock order.** Anything that touches a booking, its event and its payment locks them in that order, so concurrent cancels, payments, webhooks and the sweeper cannot deadlock.
+- **Slow calls outside transactions.** Opening a payment or refunding talks to the gateway after the database work commits, so a slow gateway never holds a row lock; failures are recorded and retried.
+- **Holds instead of pay-first.** Taking seats off sale before payment means a guest never pays for seats that are gone; the ten-minute limit and the sweeper keep abandoned holds from blocking the house.
+- **Money in whole paise** (`integer` columns), converted to rupees only at the edge.
+- **Plain SQL migrations** with checksums and an advisory lock: an edited migration is refused, two deploys cannot migrate at once, and the API will not start on an old schema.
 - **Problem details for every error**, with a stable `type` the web app can branch on and the server's own sentence it can show.
-- **One booking holds up to 20 tickets.** The stepper stops there; larger groups book twice. The API's limit is the seats left.
-- **No spinner arrows.** Every number the user adjusts has explicit − and + buttons.
-- **Photographs without an image field.** Events carry no image, so `web/src/lib/covers.ts` gives each a photograph of its category: a fixed one for the demo programme and a stable pick for anything the box office adds. They are licensed Wikimedia Commons photographs, credited on `/covers/credits.html` and in `web/public/covers/credits.json`; swap in the organiser's own photographs there.
+- **The frontend kept its design.** The rewrite changed the engine; the web app gained only the payment step and the new statuses, in its existing style.
+- **No spinner arrows.** Every number the user adjusts has explicit − and + buttons, and card fields are text inputs with numeric keyboards.
+- **Photographs without an image field.** Events carry no image, so `apps/web/src/lib/covers.ts` gives each a photograph of its category. They are licensed Wikimedia Commons photographs, credited in `apps/web/public/covers/credits.json`.
 
 ## Known limitations
 
-- **Admins cannot cancel a guest's booking.** The brief says only the user who made a booking can cancel it, so the box office can see bookings but not cancel them; withdrawing an event is how the house cancels.
-- **No separate event page.** The booking sheet is the event's detail view (photo, description, date, venue, price, seats left); there is no `/events/:id` address to share.
-- **No payments.** A booking is confirmed when it is made; there is no pending or paid state.
-- **Sign-in throttling is per API process.** Behind several API processes it would need Redis or a database table.
-- **Tokens cannot be revoked early.** Signing out forgets the token in the browser; the token itself stays valid until it expires (2 hours by default).
-- **Photographs are stand-ins** chosen by category, because events carry no image.
+- **Admins cannot cancel a guest's booking.** The brief says only the user who made a booking can cancel it; withdrawing an event is how the house cancels (with refunds).
+- **Full refunds only.** Cancelling refunds the whole booking; there are no partial refunds or cancellation fees.
+- **One currency per deployment** (`PAYMENT_CURRENCY`, rupees by default).
+- **The sandbox is a simulation.** It exercises every path (approve, decline, challenge, refund, outage) without moving money; real money needs the Stripe gateway with live keys and Stripe's own compliance steps.
+- **No separate event page.** The booking sheet is the event's detail view; there is no `/events/:id` address to share.
+- **Tokens cannot be revoked early.** Signing out forgets the token in the browser; the token stays valid until it expires (one day by default).
 
 ## Screenshots
 
@@ -270,14 +314,15 @@ JUnit and coverage reports, and the Playwright report with traces, are uploaded 
 
 | | |
 | --- | --- |
+| **Seats held while you pay**<br>![Checkout](docs/screenshots/15-checkout.png) | **The bank's one-time password**<br>![One-time password](docs/screenshots/16-otp.png) |
+| **The ticket, paid and issued**<br>![Ticket issued](docs/screenshots/17-paid-ticket.png) | **My tickets: paid, awaiting payment, refunded**<br>![My tickets with payments](docs/screenshots/18-tickets-payments.png) |
 | **The programme, by month**<br>![Programme](docs/screenshots/03-programme.png) | **Search and filters**<br>![Search](docs/screenshots/04-search.png) |
-| **Booking sheet with − / +**<br>![Booking sheet](docs/screenshots/05-booking-sheet.png) | **The ticket, issued**<br>![Ticket issued](docs/screenshots/06-ticket-issued.png) |
-| **My tickets: cancel in place**<br>![My tickets](docs/screenshots/07-my-tickets.png) | **Sign in**<br>![Sign in](docs/screenshots/01-sign-in.png) |
+| **Booking sheet with − / +**<br>![Booking sheet](docs/screenshots/05-booking-sheet.png) | **Sign in**<br>![Sign in](docs/screenshots/01-sign-in.png) |
 | **Box office**<br>![Box office](docs/screenshots/08-box-office.png) | **New event**<br>![New event](docs/screenshots/09-new-event.png) |
 | **Add seats**<br>![Add seats](docs/screenshots/10-add-seats.png) | **Every booking, with who made it**<br>![Booking overview](docs/screenshots/13-bookings.png) |
 | **On a phone**<br><img src="docs/screenshots/11-phone.png" width="260" alt="Nocturne on a phone"> <img src="docs/screenshots/12-phone-cards.png" width="260" alt="Event cards on a phone"> | **My tickets on a phone**<br><img src="docs/screenshots/14-phone-tickets.png" width="260" alt="My tickets on a phone"> |
 
-Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full credits](web/public/covers/credits.json)).
+Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full credits](apps/web/public/covers/credits.json)).
 
 ## My AI Usage
 
@@ -285,17 +330,17 @@ Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full
 
 **How it was used**
 
-- **Planning.** Turning the assessment PDF into a design: capabilities (accounts, catalogue, reservations), the API contract, the data model with money in paise and UTC instants, and the business-rule table above.
-- **Tests first.** For each feature it wrote the failing tests from the brief's rules, ran them to confirm they failed for the right reason, then wrote the code that made them pass. The `test(...)` → `feat(...)` pairs in the history are those steps.
-- **The hard parts.** Guarded `UPDATE … WHERE` statements so seats cannot be oversold without locks, the concurrency tests, Alembic migrations that must match the models, making the suite run on PostgreSQL as well as SQLite, the sign-in throttle, and the paged booking overview without N+1 queries.
-- **Debugging.** Dialogs closing themselves under React StrictMode, a stale dev-server module, and two phone layout bugs that the Playwright suite found (a `<fieldset>` growing to fit its chips, and visually hidden table labels widening the page).
-- **Design.** The "house lights down" visual design, choosing and crediting the Wikimedia Commons photographs, and the screenshots in this README.
-- **DevOps and docs.** Dockerfiles, Caddy, Compose, the GitHub Actions pipeline, the test report and this README.
+- **Planning.** Turning the assessment PDF into a design, and later planning the move of the engine from Python to Express and PostgreSQL without changing the web app's contract: the same routes, the same snake_case JSON and the same problem documents, so the frontend kept working while the backend was replaced underneath it.
+- **Tests first.** For each feature it wrote the failing tests from the brief's rules, ran them to confirm they failed for the right reason, then wrote the code that made them pass. The `test(...)` → `feat(...)` pairs on each feature branch are those steps.
+- **The hard parts.** The guarded seat updates and the concurrency tests, the migration runner, the lock order shared by bookings, payments, webhooks and the sweeper, the payment state machine and its ledger, refunds that survive a gateway outage, late payments after a hold expired, Stripe webhook verification, and Idempotency-Key replays.
+- **Debugging.** For example a PostgreSQL type error in the booking insert (`operator is not unique: unknown * unknown`), a `#` in a password read as a comment by dotenv, tokens expiring when the test clock moved a day, and a check constraint that caught a late payment confirming an expired booking without clearing its expiry time. Each got a test before the fix.
+- **Frontend and design.** The "house lights down" visual design, and for the rewrite the payment step, hold countdown, OTP step and payment states in that same style, checked in a real browser.
+- **DevOps and docs.** Dockerfiles, Nginx, Compose with migrations and backups, the GitHub Actions pipeline, the test report and these docs.
 
 **How the output was checked**
 
-Nothing was taken on trust. Every change ran through ruff, mypy (strict), ESLint and TypeScript; the pytest and Vitest suites with coverage floors; the Playwright journeys against a real API; and CI on both SQLite and PostgreSQL. Screens were checked in a real browser on desktop and phone sizes, and the API was probed by hand (wrong passwords, other people's booking ids, guests calling admin routes) before the security work.
+Nothing was taken on trust. Every change ran through TypeScript (strict) and ESLint; the API suite against a real PostgreSQL database with coverage thresholds; the web suite; and the Playwright journeys against the real API. The payment engine was also driven by hand through the running app: a declined card, a bank challenge, a payment, a cancellation with a refund, and the ledger reading back each step in order. The backup and restore scripts were tested by wiping a database and restoring it.
 
-**Co-author trailers.** AI was involved in every commit. The commits that carry a `Co-authored-by` trailer mark the ones where its part was largest: the hardest logic, debugging and infrastructure.
+**Co-author trailers.** Every commit of the Express and PostgreSQL rewrite ends with a one-line note on what Claude did and a `Co-authored-by: Claude` trailer, at the project owner's request. Earlier commits carry the trailer where Claude's part was largest.
 
-**Reflection.** The agent made it practical to hold a strict red-green-refactor rhythm across a whole full-stack project and to test things that are usually skipped, such as real concurrency, two databases and phone layouts. It still needed direction. The first visual design was judged too plain and was redone, and a broad completion brief was checked against the actual assessment before anything was built, so that working code was kept rather than rewritten.
+**Reflection.** The agent made it practical to keep a strict red-green-refactor rhythm through a full engine swap, and to test what is usually skipped: real concurrency, real PostgreSQL, a payment gateway that fails, and webhooks that arrive twice or too late. It still needed direction. The choice of stack, database and payment providers came from the owner, the first visual design was judged too plain and redone, and the frontend was deliberately kept as it was so the rewrite could be checked against a UI that already worked.

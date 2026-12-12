@@ -1,29 +1,36 @@
 # Test report
 
-Generated on 12 December 2026 from the commit that added this file. Full outputs:
-[`test-report/api-pytest.txt`](test-report/api-pytest.txt),
+Generated on 12 December 2026 on Windows 11 with Node.js and a local PostgreSQL 16 server. Full outputs:
+[`test-report/api-vitest.txt`](test-report/api-vitest.txt),
 [`test-report/web-vitest.txt`](test-report/web-vitest.txt) and
 [`test-report/e2e-playwright.txt`](test-report/e2e-playwright.txt).
 
 | Suite | Runner | Tests | Result | Coverage |
 | --- | --- | --- | --- | --- |
-| API (`api/`) | pytest 9, on a SQLite file per test | 132 | all passed | 97.9% statements and branches combined (floor: 90%) |
-| API (`api/`) in CI | same suite on PostgreSQL 17 | 132 | run by the `api (postgres)` job | |
-| Web (`web/`) | Vitest 5 + Testing Library + MSW | 82 | all passed | 92.6% lines, 89.0% branches, 89.3% functions |
-| End to end (`web/e2e/`) | Playwright, browser → Vite → FastAPI → SQLite, nothing mocked | 9 (6 desktop, 3 phone) | all passed | |
+| API (`apps/api`) | Vitest 5 + Supertest, against PostgreSQL (`nocturne_test`) | 183 in 14 files | all passed | 94.5% statements, 81.8% branches, 95.1% functions, 96.0% lines (floors 90 / 80 / 90 / 90) |
+| Web (`apps/web`) | Vitest 5 + Testing Library + MSW | 94 in 12 files | all passed | 93.1% statements, 88.2% branches, 90.3% functions, 93.7% lines |
+| End to end (`tests/e2e`) | Playwright: browser → Vite → Express → PostgreSQL (`nocturne_e2e`), nothing mocked | 12 (9 desktop, 3 phone) | all passed | |
+
+In CI the same suites run against `postgres:16-alpine`, followed by a Docker Compose smoke test.
 
 ## What the API suite covers
 
 | File | Tests | Covers |
 | --- | --- | --- |
-| `test_service_shell.py` | 4 | health probe with a database round-trip, problem+json for unknown routes and malformed JSON, security headers |
-| `test_security.py` | 6 | sign-in throttling per account and client (429 with Retry-After, cleared by a success, lifted after the window), the development signing key refused outside local SQLite |
-| `test_accounts.py` | 18 | registration, case-insensitive unique emails, validation, sign-in, same answer for wrong password and unknown email, expired / tampered / orphaned tokens, house admin created and rotated from configuration |
-| `test_catalogue.py` | 33 | admin-only create / replace / delete, unique codes ignoring case, field validation, no events in the past, upcoming-only listing, soft delete freeing the code |
-| `test_search.py` | 17 | name, venue, one or more categories, date ranges (bare dates cover the day), inclusive price range, free text, combinations, backwards ranges, past and deleted events excluded |
-| `test_reservations.py` | 36 | booking arithmetic and price snapshot, whole-number ticket counts, not more than seats left, sold out, started events, 8 concurrent guests for 5 seats never oversell, add seats, my bookings, owner-only single cancellation before the start, withdrawn events cancel their bookings |
-| `test_booking_records.py` | 13 | one booking readable by its owner and the box office only (others get 404), the admin overview with guest name and email, filters by event, status and text, paging, bad paging refused, **100 guests racing for 10 seats get exactly 10** |
-| `test_schema_and_seed.py` | 5 | Alembic migrations match the models with zero drift, run twice safely, serve the whole flow; the demo programme loads once |
+| `unit/config.test.ts` | 13 | defaults, origins, a missing or non-PostgreSQL database refused, weak or example signing keys refused in production, Stripe keys required for Stripe, duration parsing |
+| `unit/security.test.ts` | 6 | bcrypt hashing in which every character of a long passphrase counts, tokens that name the user and their lifetime, expired, tampered, foreign-key and `none`-algorithm tokens refused |
+| `unit/sandbox-gateway.test.ts` | 13 | Luhn and brand checks; each test card's answer (approved, declined, insufficient funds, expired, wrong CVC, challenge, unsupported); the one-time password; refunds |
+| `unit/stripe-gateway.test.ts` | 7 | the Checkout Session request (line items, metadata, return URLs, idempotency key), reading open, paid and expired sessions, refunds through the payment intent, webhook signatures verified, forged and unsigned ones refused |
+| `integration/shell.test.ts` | 6 | health with a database round trip and 503 without, problem documents for unknown routes and bad JSON, security headers, CORS for the configured origin only |
+| `integration/migrations.test.ts` | 5 | migrations in order and recorded, idempotent, pending list, a failing migration rolled back, an edited migration refused |
+| `integration/auth.test.ts` | 16 | registration as a guest only, a bcrypt hash stored, unique emails ignoring case (one of two simultaneous sign-ups wins), validation, sign-in, the same answer for a wrong password and an unknown email, the throttle (429 until the window passes, reset by a success), `/me`, garbage and expired tokens, a deleted account losing access at once |
+| `integration/events.test.ts` | 20 | admin-only scheduling, replacing and withdrawing, unique codes ignoring case and their reuse after withdrawal, no start in the past, no fractions of a paisa, upcoming-only listing with past events for admins, details replaced but never seat counts |
+| `integration/search.test.ts` | 18 | text, name, venue, one or more categories, whole-day and exact-instant date ranges, price ranges, every filter combined, `%` and `_` taken literally, started and withdrawn events excluded, backwards ranges, unknown categories and parameters and date-times without an offset refused |
+| `integration/bookings.test.ts` | 32 | holds for priced events and instant confirmation for free ones, price snapshot, whole-number tickets, seats left, sold out, started, add seats (including concurrent additions), my bookings, owner-only reads, the paged overview with filters, owner-only cancellation once and before the start, withdrawal, **100 buyers for 10 seats get exactly 10**, five simultaneous cancels return seats once |
+| `integration/payments.test.ts` | 22 | opening a payment and releasing the hold if the gateway is down, charging a card, card data never stored, declines keeping the hold, invalid cards, the one-time password and its three tries, owner-only, no double charge on a double click, holds expiring (and reading as expired before the sweeper), the sweeper, voids, full refunds, refunds retried after a gateway outage, withdrawal refunding and voiding, the admin ledger |
+| `integration/payments-stripe.test.ts` | 11 | hosted checkout instead of card details, signed webhooks confirming once despite redelivery, forged signatures refused, sync on return, expired sessions, closing a session on cancel, refunds through Stripe, late payments re-taking seats or refunded |
+| `integration/idempotency.test.ts` | 9 | replaying a booking and a payment, new keys book again, a reused key with a different request refused, keys per account, refusals replayed too, a burst with one key lets one through, keys forgotten after a day, key validation |
+| `integration/seed.test.ts` | 5 | the admin and the demo programme in an empty database, dates in Indian time, safe to repeat, an existing catalogue left alone |
 
 ## What the web suite covers
 
@@ -34,31 +41,32 @@ Generated on 12 December 2026 from the commit that added this file. Full outputs
 | `lib/covers.test.ts` | 3 | a fixed photograph for demo events, a stable pick by category for new ones |
 | `lib/http.test.ts` | 10 | bearer token, query strings, JSON bodies, 204, problem documents to `ProblemError`, field errors, session expiry, network failure |
 | `features/booking/rules.test.ts` | 13 | bookable / sold out / started, seat tone, − / + stepper bounds |
-| `features/programme/timeline.test.ts` | 5 | grouping by local day and by month across a time-zone midnight, Today / Tomorrow labels |
+| `features/booking/Checkout.test.tsx` | 12 | the hold countdown, paying with a card (and an Idempotency-Key per request), the one-tap test card, a decline then a retry, the one-time password, an expired hold, free events, the Stripe link; finishing payment from My tickets, paid and refunded lines, the return from Stripe, expired holds on the Cancelled shelf |
+| `features/programme/timeline.test.ts` | 5 | grouping by local day and month across a time-zone midnight, Today / Tomorrow |
 | `features/programme/filters.test.ts` | 6 | filters to and from the address bar, mapping to the search API |
 | `app/App.test.tsx` | 9 | sign in, show / hide password, a 429 lock-out explained, join with field errors, sign out, expired session, admin-only routes |
-| `features/programme/ProgrammePage.test.tsx` | 11 | listing, Book disabled when sold out or started (live), filters, shared links, booking sheet with the stepper, server refusals |
-| `features/tickets/MyTicketsPage.test.tsx` | 7 | passes, inline cancel confirmation, non-cancellable and withdrawn bookings, Upcoming / Past / Cancelled tabs, the account card, empty state |
-| `features/boxoffice/BoxOfficePage.test.tsx` | 10 | listing, scheduling, duplicate codes, editing, adding seats with the stepper, deleting; the booking overview with guest details, status / text / event filters, opening an event's bookings from its row, paging, no matches |
+| `features/programme/ProgrammePage.test.tsx` | 11 | listing, Book disabled when sold out or started, filters, shared links, booking and paying with the stepper, server refusals |
+| `features/tickets/MyTicketsPage.test.tsx` | 7 | passes, inline cancel confirmation, non-cancellable and withdrawn bookings, the shelves, the account card, the empty state |
+| `features/boxoffice/BoxOfficePage.test.tsx` | 10 | scheduling, duplicate codes, editing, adding seats, deleting; the booking overview with guest details, filters, paging |
 
-The web tests render the real app in `StrictMode` against an in-memory fake of the API served by MSW, so every screen test goes through real `fetch` calls.
+## What the end-to-end suite covers
+
+| Spec | Projects | Covers |
+| --- | --- | --- |
+| `guest.spec.ts` | desktop, phone | join, book two seats (held at once in the database), pay with the test card, the reference and "Paid with Visa" in My tickets, cancel, the refund line, seats back, the Cancelled tab |
+| `guest.spec.ts` | desktop | a guest cannot open the box office, and the API answers 403 / 401 |
+| `guest.spec.ts` | desktop, phone | no page is wider than a phone screen |
+| `payment.spec.ts` | desktop | a declined card, a wrong then right one-time password, the ticket, cancel and refund, and the ledger reading `decline, challenge, charge, refund` |
+| `payment.spec.ts` | desktop | a held booking paid later through **Complete payment** on My tickets |
+| `payment.spec.ts` | desktop | an `Idempotency-Key` retry over real HTTP books once |
+| `admin.spec.ts` | desktop | schedule an event, add seats, see a paid booking with the guest and total, delete the event, the guest keeps a cancelled record |
+| `admin.spec.ts` | desktop, phone | the box office fits a phone |
+| `race.spec.ts` | desktop | 40 guests race for 5 seats over real HTTP: exactly five bookings, 35 refusals, zero seats left |
 
 ## Re-running
 
 ```bash
-cd api && .venv/Scripts/python -m pytest --cov        # macOS/Linux: .venv/bin/python
-cd web && npm run coverage
+npm run coverage --workspace apps/api
+npm run coverage --workspace apps/web
+E2E_CHANNEL=msedge npm run test:e2e
 ```
-
-## What the end-to-end suite covers
-
-`npm run e2e` (in `web/`) starts a real API on a fresh SQLite file and a Vite dev server, then drives a real browser. Nothing is mocked; checks on seat counts read the database through the API.
-
-| Spec | Projects | Covers |
-| --- | --- | --- |
-| `guest.spec.ts` | desktop, phone | join (with show password), book two seats, the reference reaches My tickets, cancel, the seats come back in the database, the Cancelled tab |
-| `guest.spec.ts` | desktop | a guest cannot open the box office, and the API answers 403 / 401 to its endpoints |
-| `guest.spec.ts` | desktop, phone | no page is wider than a phone screen (this caught two real layout bugs) |
-| `admin.spec.ts` | desktop | schedule an event, add seats, see a guest's booking with name and total, delete the event, the guest keeps a cancelled record |
-| `admin.spec.ts` | desktop, phone | the box office fits a phone; its tables scroll inside their frame |
-| `race.spec.ts` | desktop | 40 guests race for 5 seats over real HTTP: exactly five bookings, 35 refusals, zero seats left |

@@ -1,14 +1,31 @@
 
-Running 9 tests using 1 worker
+> nocturne@2.0.0 test:e2e
+> playwright test -c tests/e2e/playwright.config.ts
 
-  ok 1 [desktop] › e2e\admin.spec.ts:5:1 › the box office schedules an event, opens seats, sees who booked and deletes it (4.1s)
-  ok 2 [desktop] › e2e\admin.spec.ts:53:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (3.0s)
-  ok 3 [desktop] › e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (3.9s)
-  ok 4 [desktop] › e2e\guest.spec.ts:41:1 › a guest cannot reach the box office, in the app or through the API (2.3s)
-  ok 5 [desktop] › e2e\guest.spec.ts:60:1 › no page is wider than a phone screen @phone (3.4s)
-  ok 6 [desktop] › e2e\race.spec.ts:5:1 › forty guests racing for five seats over real HTTP get exactly five (375ms)
-  ok 7 [phone] › e2e\admin.spec.ts:53:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (3.0s)
-  ok 8 [phone] › e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (3.7s)
-  ok 9 [phone] › e2e\guest.spec.ts:60:1 › no page is wider than a phone screen @phone (3.3s)
+[WebServer] [e2e] nocturne_e2e is empty and ready.
+[WebServer] Applied 0001_accounts, 0002_events, 0003_bookings, 0004_payments, 0005_idempotency_keys
+[WebServer] Admin ready: host@nocturne.app
+[WebServer] Added 10 demo events.
+[WebServer] [api] Nocturne API listening on http://localhost:4011 (development)
+[WebServer] [api] payments through the sandbox gateway; holds last 10 min
 
-  9 passed (30.6s)
+Running 12 tests using 1 worker
+
+(node:13156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [desktop] › tests\e2e\admin.spec.ts:5:1 › the box office schedules an event, opens seats, sees who booked and deletes it (5.7s)
+  ok  2 [desktop] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (3.8s)
+  ok  3 [desktop] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.6s)
+  ok  4 [desktop] › tests\e2e\guest.spec.ts:47:1 › a guest cannot reach the box office, in the app or through the API (3.1s)
+  ok  5 [desktop] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (4.9s)
+  ok  6 [desktop] › tests\e2e\payment.spec.ts:5:1 › a guest pays through a bank challenge, then cancels and is refunded (6.5s)
+  ok  7 [desktop] › tests\e2e\payment.spec.ts:60:1 › a held booking can be paid later from My tickets (4.7s)
+  ok  8 [desktop] › tests\e2e\payment.spec.ts:81:1 › a retried request with the same Idempotency-Key books once over real HTTP (62ms)
+  ok  9 [desktop] › tests\e2e\race.spec.ts:5:1 › forty guests racing for five seats over real HTTP get exactly five (395ms)
+(node:8804) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 10 [phone] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (4.3s)
+  ok 11 [phone] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.3s)
+  ok 12 [phone] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (4.7s)
+
+  12 passed (57.2s)
