@@ -136,7 +136,7 @@ export function BookingsPanel({
         </div>
       </div>
 
-      <div className="mt-6 min-w-0 overflow-x-auto rounded-3xl bg-stalls ring-1 ring-seam">
+      <div className="relative mt-6 min-w-0 overflow-x-auto rounded-3xl bg-stalls ring-1 ring-seam">
         {bookings.isPending ? (
           <div className="p-6">
             <LoadingRows />

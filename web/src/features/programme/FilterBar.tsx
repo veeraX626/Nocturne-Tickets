@@ -75,7 +75,7 @@ export function FilterBar({ applied, onApply }: Props) {
         </button>
       </div>
 
-      <fieldset className="mt-3">
+      <fieldset className="mt-3 min-w-0">
         <legend className="sr-only">Categories</legend>
         <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {CATEGORIES.map((category) => {

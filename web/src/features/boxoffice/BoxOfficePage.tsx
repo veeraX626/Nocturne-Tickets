@@ -215,7 +215,7 @@ export function BoxOfficePage() {
         {view === "bookings" ? (
           <BookingsPanel events={events.data ?? []} filters={bookingFilters} onFilters={setBookingFilters} />
         ) : (
-          <div className="min-w-0 overflow-x-auto rounded-3xl bg-stalls ring-1 ring-seam">
+          <div className="relative min-w-0 overflow-x-auto rounded-3xl bg-stalls ring-1 ring-seam">
             {events.isPending ? (
               <div className="p-6">
                 <LoadingRows />

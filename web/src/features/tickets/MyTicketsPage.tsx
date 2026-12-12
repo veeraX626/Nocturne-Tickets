@@ -144,7 +144,7 @@ function AccountCard({ upcomingTickets }: { upcomingTickets: number }) {
   const user = useSession((s) => s.user);
   if (!user) return null;
   return (
-    <section aria-label="Your account" className="flex items-center gap-4 rounded-3xl bg-stalls px-5 py-4 ring-1 ring-seam">
+    <section aria-label="Your account" className="flex w-full min-w-0 items-center gap-4 sm:w-auto sm:max-w-md rounded-3xl bg-stalls px-5 py-4 ring-1 ring-seam">
       <span aria-hidden className="display grid size-12 shrink-0 place-items-center rounded-full bg-footlight text-xl text-[#24130A]">
         {initials(user.full_name)}
       </span>
