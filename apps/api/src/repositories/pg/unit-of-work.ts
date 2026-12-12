@@ -4,6 +4,7 @@ import { withTransaction, type Queryable } from "../../db/pool.js";
 import type { Repositories, UnitOfWork } from "../ports.js";
 import { PgBookingRepository } from "./booking-repository.js";
 import { PgEventRepository } from "./event-repository.js";
+import { PgIdempotencyRepository } from "./idempotency-repository.js";
 import { PgPaymentRepository } from "./payment-repository.js";
 import { PgLoginFailureRepository } from "./login-failure-repository.js";
 import { PgUserRepository } from "./user-repository.js";
@@ -15,6 +16,7 @@ function bind(db: Queryable): Repositories {
     events: new PgEventRepository(db),
     bookings: new PgBookingRepository(db),
     payments: new PgPaymentRepository(db),
+    idempotency: new PgIdempotencyRepository(db),
   };
 }
 

@@ -3,11 +3,13 @@ import { Router, type RequestHandler } from "express";
 import type { Clock } from "../../domain/clock.js";
 import { problems } from "../../domain/errors.js";
 import { toRupees } from "../../domain/money.js";
+import type { IdempotencyRepository } from "../../repositories/ports.js";
 import type { PaymentService } from "../../services/payment-service.js";
 import { validate } from "../../validators/common.js";
 import { parseId } from "../../validators/events.js";
 import { confirmSchema } from "../../validators/payments.js";
 import { authorize, currentUser } from "../middleware/authenticate.js";
+import { idempotent } from "../middleware/idempotency.js";
 import { presentBooking } from "../presenters.js";
 
 function paymentId(raw: unknown): number {
@@ -17,10 +19,10 @@ function paymentId(raw: unknown): number {
 }
 
 /** /api/payments. Mounted behind authenticate(). */
-export function paymentRoutes(payments: PaymentService, clock: Clock): Router {
+export function paymentRoutes(payments: PaymentService, clock: Clock, keys: IdempotencyRepository): Router {
   const router = Router();
 
-  router.post("/:id/confirm", async (request, response) => {
+  router.post("/:id/confirm", idempotent(keys, clock), async (request, response) => {
     const input = validate(confirmSchema, request.body);
     const booking = await payments.confirm(currentUser(response), paymentId(request.params.id), input);
     response.json(presentBooking(booking, clock.now()));

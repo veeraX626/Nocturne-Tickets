@@ -57,9 +57,9 @@ export function createApp(container: Container): Express {
 
   // Everything below needs a signed-in caller.
   const signedIn = authenticate(container.auth);
-  app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock)));
+  app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock, container.uow.repos.idempotency)));
   app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.clock));
-  app.use("/api/payments", signedIn, paymentRoutes(container.payments, container.clock));
+  app.use("/api/payments", signedIn, paymentRoutes(container.payments, container.clock, container.uow.repos.idempotency));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

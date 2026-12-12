@@ -2,11 +2,13 @@ import { Router } from "express";
 
 import { problems } from "../../domain/errors.js";
 import type { Clock } from "../../domain/clock.js";
+import type { IdempotencyRepository } from "../../repositories/ports.js";
 import type { BookingService } from "../../services/booking-service.js";
 import { bookingCriteriaSchema, seatTopUpSchema, ticketRequestSchema } from "../../validators/bookings.js";
 import { validate } from "../../validators/common.js";
 import { parseId } from "../../validators/events.js";
 import { authorize, currentUser } from "../middleware/authenticate.js";
+import { idempotent } from "../middleware/idempotency.js";
 import { presentBooking, presentEvent, presentGuestBooking } from "../presenters.js";
 import { eventId } from "./events.js";
 
@@ -17,9 +19,9 @@ function bookingId(raw: unknown): number {
 }
 
 /** POST /api/events/:id/book and /add-seats; added to the events router. */
-export function eventBookingRoutes(bookings: BookingService, clock: Clock) {
+export function eventBookingRoutes(bookings: BookingService, clock: Clock, keys: IdempotencyRepository) {
   return (router: Router): void => {
-    router.post("/:id/book", async (request, response) => {
+    router.post("/:id/book", idempotent(keys, clock), async (request, response) => {
       const { tickets } = validate(ticketRequestSchema, request.body);
       const booking = await bookings.book(currentUser(response), eventId(request.params.id), tickets);
       response.status(201).location(`/api/bookings/${booking.id}`).json(presentBooking(booking, clock.now()));

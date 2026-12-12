@@ -81,12 +81,31 @@ export interface PaymentRepository {
   rememberWebhook(gateway: GatewayName, eventId: string, type: string, at: Date): Promise<boolean>;
 }
 
+export interface StoredResponse {
+  requestHash: string;
+  /** null while the first request is still running. */
+  statusCode: number | null;
+  contentType: string | null;
+  location: string | null;
+  body: string | null;
+}
+
+export interface IdempotencyRepository {
+  /** True if this request now owns the key; false if someone used it before. */
+  claim(userId: number, key: string, requestHash: string, at: Date): Promise<boolean>;
+  find(userId: number, key: string): Promise<StoredResponse | undefined>;
+  complete(userId: number, key: string, response: { statusCode: number; contentType: string | null; location: string | null; body: string }, at: Date): Promise<void>;
+  release(userId: number, key: string): Promise<void>;
+  forgetOlderThan(userId: number, cutoff: Date): Promise<void>;
+}
+
 export interface Repositories {
   users: UserRepository;
   loginFailures: LoginFailureRepository;
   events: EventRepository;
   bookings: BookingRepository;
   payments: PaymentRepository;
+  idempotency: IdempotencyRepository;
 }
 
 /**
