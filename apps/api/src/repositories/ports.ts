@@ -5,7 +5,7 @@
 import type { Booking, BookingCriteria, BookingWithEvent, GuestBooking, NewBooking } from "../domain/booking.js";
 import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
 import type { GatewayName, LedgerEntry, LedgerKind, Payment, PaymentStatus } from "../domain/payment.js";
-import type { NewEmail, NewNotification, Notification } from "../domain/notification.js";
+import type { EmailStatus, NewEmail, NewNotification, Notification, OutboxEmail } from "../domain/notification.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
 export interface UserRepository {
@@ -113,6 +113,19 @@ export interface NotificationRepository {
 export interface EmailOutboxRepository {
   /** False when an email with the same dedupe key is already queued or sent. */
   enqueue(email: NewEmail): Promise<boolean>;
+  /**
+   * Take up to `limit` emails that are due (or whose sender's lease ran out),
+   * mark them sending until `leaseUntil` and count the attempt. Rows another
+   * worker holds are skipped, so no email is sent twice.
+   */
+  claimDue(now: Date, leaseUntil: Date, limit: number): Promise<OutboxEmail[]>;
+  markSent(id: number, messageId: string, at: Date): Promise<void>;
+  markRetry(id: number, error: string, nextAttemptAt: Date): Promise<void>;
+  markFailed(id: number, error: string): Promise<void>;
+  findById(id: number): Promise<OutboxEmail | undefined>;
+  list(criteria: { status?: EmailStatus | undefined; limit: number; offset: number }): Promise<{ items: OutboxEmail[]; total: number }>;
+  /** A failed email goes back in the queue with a fresh set of attempts; undefined unless it had failed. */
+  requeue(id: number, at: Date): Promise<OutboxEmail | undefined>;
 }
 
 export interface Repositories {

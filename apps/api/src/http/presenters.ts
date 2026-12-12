@@ -4,7 +4,7 @@
  */
 import { effectiveStatus, isCancellable, type BookingWithEvent, type GuestBooking } from "../domain/booking.js";
 import type { Event } from "../domain/event.js";
-import type { Notification } from "../domain/notification.js";
+import type { Notification, OutboxEmail } from "../domain/notification.js";
 import type { Payment } from "../domain/payment.js";
 import { toRupees } from "../domain/money.js";
 import { isAdmin, type User } from "../domain/user.js";
@@ -91,4 +91,26 @@ export const presentNotification = (note: Notification) => ({
   link: note.link,
   read_at: note.readAt?.toISOString() ?? null,
   created_at: note.createdAt.toISOString(),
+});
+
+/** An outbox email as the box office lists it (bodies left out). */
+export const presentEmailSummary = (email: OutboxEmail) => ({
+  id: email.id,
+  kind: email.kind,
+  to_address: email.toAddress,
+  to_name: email.toName,
+  subject: email.subject,
+  status: email.status,
+  attempts: email.attempts,
+  next_attempt_at: email.nextAttemptAt.toISOString(),
+  last_error: email.lastError,
+  message_id: email.messageId,
+  created_at: email.createdAt.toISOString(),
+  sent_at: email.sentAt?.toISOString() ?? null,
+});
+
+export const presentEmail = (email: OutboxEmail) => ({
+  ...presentEmailSummary(email),
+  text_body: email.textBody,
+  html_body: email.htmlBody,
 });

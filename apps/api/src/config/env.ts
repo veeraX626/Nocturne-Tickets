@@ -68,8 +68,25 @@ const schema = z
           return false;
         }
       }, "DISPLAY_TIME_ZONE must be an IANA time zone such as Asia/Kolkata"),
+    EMAIL_TRANSPORT: z.enum(["file", "smtp"], { error: "EMAIL_TRANSPORT must be file or smtp" }).default("file"),
+    SMTP_URL: optionalText.refine((url) => url === undefined || /^smtps?:\/\/[^\s/]+/.test(url), {
+      message: "SMTP_URL must look like smtp://user:pass@host:587 or smtps://user:pass@host:465",
+    }),
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .default("Nocturne <tickets@nocturne.local>")
+      .refine((from) => /^(?:[^<>]+<[^\s@<>]+@[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+)$/.test(from), {
+        message: "EMAIL_FROM must be an address such as tickets@nocturne.app or Nocturne <tickets@nocturne.app>",
+      }),
+    EMAIL_OUTBOX_DIR: z.string().trim().min(1).default("outbox"),
+    EMAIL_DISPATCH_SECONDS: whole(5, 1, 3600),
+    EMAIL_MAX_ATTEMPTS: whole(6, 1, 20),
   })
   .superRefine((env, ctx) => {
+    if (env.EMAIL_TRANSPORT === "smtp" && !env.SMTP_URL) {
+      ctx.addIssue({ code: "custom", path: ["SMTP_URL"], message: "EMAIL_TRANSPORT=smtp needs SMTP_URL" });
+    }
     if (env.NODE_ENV === "production" && (env.JWT_SECRET.length < 32 || env.JWT_SECRET === EXAMPLE_SECRET)) {
       ctx.addIssue({
         code: "custom",
@@ -106,6 +123,14 @@ export interface Config {
     stripeWebhookSecret: string | undefined;
   };
   notifications: { timeZone: string };
+  email: {
+    transport: "file" | "smtp";
+    smtpUrl: string | undefined;
+    from: string;
+    outboxDir: string;
+    dispatchSeconds: number;
+    maxAttempts: number;
+  };
 }
 
 /** Validate the environment. Throws one readable error listing every problem. */
@@ -138,5 +163,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
     },
     notifications: { timeZone: env.DISPLAY_TIME_ZONE },
+    email: {
+      transport: env.EMAIL_TRANSPORT,
+      smtpUrl: env.SMTP_URL,
+      from: env.EMAIL_FROM,
+      outboxDir: env.EMAIL_OUTBOX_DIR,
+      dispatchSeconds: env.EMAIL_DISPATCH_SECONDS,
+      maxAttempts: env.EMAIL_MAX_ATTEMPTS,
+    },
   };
 }

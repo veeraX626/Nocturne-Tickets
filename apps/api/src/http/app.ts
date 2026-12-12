@@ -8,10 +8,11 @@ import helmet from "helmet";
 
 import type { Container } from "../container.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
-import { authenticate } from "./middleware/authenticate.js";
+import { authenticate, authorize } from "./middleware/authenticate.js";
 import { authRoutes } from "./routes/auth.js";
 import { bookingRoutes, eventBookingRoutes } from "./routes/bookings.js";
 import { eventRoutes } from "./routes/events.js";
+import { emailRoutes } from "./routes/emails.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { paymentRoutes, webhookHandler } from "./routes/payments.js";
 import { healthRoutes } from "./routes/health.js";
@@ -61,6 +62,7 @@ export function createApp(container: Container): Express {
   app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock, container.uow.repos.idempotency)));
   app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.clock));
   app.use("/api/notifications", signedIn, notificationRoutes(container.notifications));
+  app.use("/api/emails", signedIn, authorize("admin"), emailRoutes(container.uow.repos.emails, container.clock));
   app.use("/api/payments", signedIn, paymentRoutes(container.payments, container.clock, container.uow.repos.idempotency));
 
   app.use(notFoundHandler);

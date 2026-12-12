@@ -36,7 +36,7 @@ describe("SmtpEmailSender", () => {
     expect(message!.from).toBe("tickets@nocturne.test");
     expect(message!.to).toEqual(["mira@example.com"]);
     expect(message!.raw).toContain("Subject: Your tickets for Lantern");
-    expect(message!.raw).toContain('To: "Mira Kapoor" <mira@example.com>');
+    expect(message!.raw).toContain("To: Mira Kapoor <mira@example.com>");
     expect(message!.raw).toContain("X-Nocturne-Email: 42");
     expect(message!.raw).toContain("Auto-Submitted: auto-generated");
     expect(message!.raw).toMatch(/Content-Type: text\/plain/);

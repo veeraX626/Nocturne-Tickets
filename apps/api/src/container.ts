@@ -9,6 +9,9 @@ import type { Config } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { SystemClock, type Clock } from "./domain/clock.js";
 import type { UnitOfWork } from "./repositories/ports.js";
+import { FileEmailSender } from "./email/file-sender.js";
+import type { EmailSender } from "./email/sender.js";
+import { SmtpEmailSender } from "./email/smtp-sender.js";
 import { Notifier } from "./notifications/notifier.js";
 import { PgUnitOfWork } from "./repositories/pg/unit-of-work.js";
 import { LoginThrottle } from "./security/login-throttle.js";
@@ -17,6 +20,7 @@ import { JwtTokenService, type TokenService } from "./security/token-service.js"
 import { AuthService } from "./services/auth-service.js";
 import { BookingService } from "./services/booking-service.js";
 import { CatalogueService } from "./services/catalogue-service.js";
+import { EmailDispatcher } from "./services/email-dispatcher.js";
 import { HoldSweeper } from "./services/hold-sweeper.js";
 import { NotificationService } from "./services/notification-service.js";
 import { PaymentService } from "./services/payment-service.js";
@@ -38,6 +42,7 @@ export interface Container {
   sweeper: HoldSweeper;
   notifier: Notifier;
   notifications: NotificationService;
+  emailDispatcher: EmailDispatcher;
   close(): Promise<void>;
 }
 
@@ -45,6 +50,13 @@ export interface Container {
 export interface Overrides {
   clock?: Clock;
   gateway?: PaymentGateway;
+  emailSender?: EmailSender;
+}
+
+/** EMAIL_TRANSPORT picks how email leaves: SMTP, or .eml files in development. */
+function chooseSender(config: Config): EmailSender {
+  const { transport, smtpUrl, from, outboxDir } = config.email;
+  return transport === "smtp" ? new SmtpEmailSender(smtpUrl!, from) : new FileEmailSender(outboxDir, from);
 }
 
 /** PAYMENT_GATEWAY picks the adapter; config validation guarantees Stripe's keys are present. */
@@ -70,6 +82,10 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
   const payments = new PaymentService(uow, gateway, clock, config.payments.currency, notifier);
   const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes, notifier);
   const sweeper = new HoldSweeper(uow, payments, clock);
+  const emailDispatcher = new EmailDispatcher(uow, overrides.emailSender ?? chooseSender(config), clock, {
+    maxAttempts: config.email.maxAttempts,
+    leaseSeconds: 60,
+  });
   catalogue.onWithdraw(bookings.voidBookingsOf);
   catalogue.afterWithdraw(bookings.refundWithdrawn);
 
@@ -87,8 +103,10 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
     sweeper,
     notifier,
     notifications: new NotificationService(uow, clock),
+    emailDispatcher,
     close: async () => {
       sweeper.stop();
+      emailDispatcher.stop();
       await pool.end();
     },
   };

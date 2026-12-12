@@ -28,8 +28,14 @@ try {
 const server = createApp(container).listen(config.port, () => {
   console.log(`[api] Nocturne API listening on http://localhost:${config.port} (${config.env})`);
   console.log(`[api] payments through the ${container.payments.gatewayName} gateway; holds last ${config.payments.holdMinutes} min`);
+  console.log(
+    config.email.transport === "smtp"
+      ? `[api] emails sent over SMTP to ${new URL(config.email.smtpUrl!).host} from ${config.email.from}`
+      : `[api] emails written to ${config.email.outboxDir}/ as .eml files (set EMAIL_TRANSPORT=smtp to send them)`,
+  );
 });
 container.sweeper.start(config.payments.sweepSeconds);
+container.emailDispatcher.start(config.email.dispatchSeconds);
 
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {

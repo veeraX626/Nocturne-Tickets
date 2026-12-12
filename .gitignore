@@ -42,3 +42,6 @@ tests/e2e/playwright-report/
 
 # Database dumps from scripts/db/backup.sh
 backups/
+
+# Emails written by EMAIL_TRANSPORT=file in development
+outbox/
