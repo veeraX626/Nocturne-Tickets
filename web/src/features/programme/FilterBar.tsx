@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 
@@ -22,6 +22,8 @@ const inline =
  */
 export function FilterBar({ applied, onApply }: Props) {
   const [draft, setDraft] = useState(applied);
+  // On phones the sentence folds away unless one of its filters is in use.
+  const [unfolded, setUnfolded] = useState(Boolean(applied.venue || applied.from || applied.to || applied.maxPrice));
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const toggle = (category: Category) => {
@@ -62,7 +64,7 @@ export function FilterBar({ applied, onApply }: Props) {
 
       <fieldset className="mt-5">
         <legend className="mb-2 text-sm font-medium text-ink-soft">Lines</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {CATEGORIES.map((category) => {
             const on = draft.categories.includes(category);
             const line = LINES[category];
@@ -73,7 +75,7 @@ export function FilterBar({ applied, onApply }: Props) {
                 aria-pressed={on}
                 onClick={() => toggle(category)}
                 className={clsx(
-                  "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-2 py-1 pr-4 pl-2 text-sm font-semibold transition-colors",
+                  "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border-2 py-1 pr-4 pl-2 text-sm font-semibold transition-colors",
                   on ? "text-white" : "border-ink/10 bg-paper text-ink hover:border-ink/30",
                 )}
                 style={on ? { background: line.ink, borderColor: line.ink } : undefined}
@@ -86,7 +88,20 @@ export function FilterBar({ applied, onApply }: Props) {
         </div>
       </fieldset>
 
-      <div className="mt-6 flex flex-wrap items-end gap-x-3 gap-y-4 text-lg leading-[2.75rem]">
+      <button
+        type="button"
+        aria-expanded={unfolded}
+        aria-controls="search-sentence"
+        onClick={() => setUnfolded((u) => !u)}
+        className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold sm:hidden"
+      >
+        Venue, dates and price
+        <CaretDownIcon className={clsx("size-4 transition-transform", unfolded && "rotate-180")} aria-hidden />
+      </button>
+      <div
+        id="search-sentence"
+        className={clsx("mt-6 flex-wrap items-end gap-x-3 gap-y-4 text-lg leading-[2.75rem] sm:flex", unfolded ? "flex" : "hidden")}
+      >
         <span className="text-ink-soft">At</span>
         <label className="sr-only" htmlFor="search-venue">
           Venue

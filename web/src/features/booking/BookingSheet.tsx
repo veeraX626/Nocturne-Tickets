@@ -86,7 +86,7 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
               {book.data.reference}
             </p>
             <p className="mt-4 text-ink-soft">
-              Total paid at the venue: <span className="font-semibold text-ink">{formatRupees(book.data.total_price)}</span>
+              Total: <span className="font-semibold text-ink">{formatRupees(book.data.total_price)}</span>
             </p>
             <div className="mt-auto flex flex-col gap-3 pt-8">
               <Link href="/tickets" className="inline-flex min-h-11 items-center justify-center rounded-full bg-night px-5 font-semibold text-moon hover:bg-night-raised">

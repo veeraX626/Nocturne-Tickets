@@ -9,6 +9,7 @@ import { ProblemError } from "@/lib/http";
 import { CATEGORIES, type Category, type EventDraft, type EventItem } from "@/lib/types";
 import { Button } from "@/ui/Button";
 import { SelectField, TextField } from "@/ui/Field";
+import { useCloseModal } from "@/ui/modalContext";
 import { Stepper } from "@/ui/Stepper";
 
 interface Values {
@@ -49,8 +50,10 @@ const FIELD_OF: Record<string, keyof Values> = {
   description: "description",
 };
 
-export function EventForm({ event, onDone }: { event?: EventItem; onDone(): void }) {
+/** Create or edit an event. Lives inside a <Sheet>, which it closes when done. */
+export function EventForm({ event }: { event?: EventItem }) {
   const queryClient = useQueryClient();
+  const onDone = useCloseModal();
   const [values, setValues] = useState(() => initial(event));
   const [localError, setLocalError] = useState<Partial<Record<keyof Values, string>>>({});
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
@@ -101,7 +104,6 @@ export function EventForm({ event, onDone }: { event?: EventItem; onDone(): void
 
   return (
     <form aria-label={title} onSubmit={submit} noValidate className="space-y-5">
-      <h2 className="semi-wide text-2xl font-bold">{title}</h2>
       <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
         <TextField label="Code" value={values.code} onChange={(e) => set("code", e.target.value)} error={errors.code} hint="Letters, digits, dashes" />
         <TextField label="Name" value={values.name} onChange={(e) => set("name", e.target.value)} error={errors.name} />

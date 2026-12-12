@@ -12,6 +12,7 @@ import { useNowUntilNext } from "@/lib/useNow";
 import type { EventItem } from "@/lib/types";
 import { Button } from "@/ui/Button";
 import { Modal } from "@/ui/Modal";
+import { Sheet } from "@/ui/Sheet";
 import { useCloseModal } from "@/ui/modalContext";
 import { ErrorPanel, LoadingRows } from "@/ui/States";
 import { Stepper } from "@/ui/Stepper";
@@ -147,7 +148,7 @@ export function BoxOfficePage() {
         </Button>
       </div>
 
-      <div className={clsx("mt-10 grid items-start gap-8", editor.kind !== "closed" && "xl:grid-cols-[minmax(0,1fr)_30rem]")}>
+      <div className="mt-10">
         <div className="min-w-0 overflow-x-auto rounded-3xl bg-card ring-1 ring-rule">
           {events.isPending ? (
             <div className="p-6">
@@ -220,17 +221,17 @@ export function BoxOfficePage() {
           )}
         </div>
 
-        {editor.kind !== "closed" && (
-          <aside className="rounded-3xl bg-card p-6 ring-2 ring-night sm:p-7 xl:sticky xl:top-8">
-            <EventForm
-              key={editor.kind === "edit" ? editor.event.id : "new"}
-              event={editor.kind === "edit" ? editor.event : undefined}
-              onDone={() => setEditor({ kind: "closed" })}
-            />
-          </aside>
-        )}
       </div>
 
+      {editor.kind !== "closed" && (
+        <Sheet
+          key={editor.kind === "edit" ? editor.event.id : "new"}
+          title={editor.kind === "edit" ? `Edit ${editor.event.name}` : "New event"}
+          onClose={() => setEditor({ kind: "closed" })}
+        >
+          <EventForm event={editor.kind === "edit" ? editor.event : undefined} />
+        </Sheet>
+      )}
       {seatsFor && <AddSeats event={seatsFor} onClose={() => setSeatsFor(null)} />}
       {deleting && <ConfirmDelete event={deleting} onClose={() => setDeleting(null)} />}
     </div>
