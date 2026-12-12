@@ -5,6 +5,7 @@
 import type { Booking, BookingCriteria, BookingWithEvent, GuestBooking, NewBooking } from "../domain/booking.js";
 import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
 import type { GatewayName, LedgerEntry, LedgerKind, Payment, PaymentStatus } from "../domain/payment.js";
+import type { NewEmail, NewNotification, Notification } from "../domain/notification.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
 export interface UserRepository {
@@ -99,6 +100,21 @@ export interface IdempotencyRepository {
   forgetOlderThan(userId: number, cutoff: Date): Promise<void>;
 }
 
+export interface NotificationRepository {
+  /** False when a notification with the same dedupe key already exists. */
+  insert(notification: NewNotification): Promise<boolean>;
+  listForUser(userId: number, options: { limit: number; before?: number | undefined }): Promise<Notification[]>;
+  unreadCount(userId: number): Promise<number>;
+  /** Marks it read if it isn't yet; undefined when it is not this user's. */
+  markRead(userId: number, id: number, at: Date): Promise<Notification | undefined>;
+  markAllRead(userId: number, at: Date): Promise<void>;
+}
+
+export interface EmailOutboxRepository {
+  /** False when an email with the same dedupe key is already queued or sent. */
+  enqueue(email: NewEmail): Promise<boolean>;
+}
+
 export interface Repositories {
   users: UserRepository;
   loginFailures: LoginFailureRepository;
@@ -106,6 +122,8 @@ export interface Repositories {
   bookings: BookingRepository;
   payments: PaymentRepository;
   idempotency: IdempotencyRepository;
+  notifications: NotificationRepository;
+  emails: EmailOutboxRepository;
 }
 
 /**

@@ -1,5 +1,7 @@
 /** Use cases for accounts. Knows nothing about HTTP. */
+import type { Clock } from "../domain/clock.js";
 import { problems } from "../domain/errors.js";
+import type { Notifier } from "../notifications/notifier.js";
 import type { Role, User } from "../domain/user.js";
 import { DuplicateError, type UnitOfWork } from "../repositories/ports.js";
 import type { LoginThrottle } from "../security/login-throttle.js";
@@ -22,6 +24,8 @@ export class AuthService {
     private readonly hasher: PasswordHasher,
     private readonly tokens: TokenService,
     private readonly throttle: LoginThrottle,
+    private readonly notifier: Notifier,
+    private readonly clock: Clock,
   ) {}
 
   private signIn(user: User): SignedIn {
@@ -36,11 +40,11 @@ export class AuthService {
       throw problems.conflict("email-taken", `${email} is already registered. Try signing in instead.`);
     }
     try {
-      const user = await this.uow.repos.users.insert({
-        email,
-        fullName: input.fullName,
-        passwordHash: await this.hasher.hash(input.password),
-        role: "customer",
+      const passwordHash = await this.hasher.hash(input.password);
+      const user = await this.uow.transaction(async (repos) => {
+        const created = await repos.users.insert({ email, fullName: input.fullName, passwordHash, role: "customer" });
+        await this.notifier.welcome(repos, created, this.clock.now());
+        return created;
       });
       return this.signIn(user);
     } catch (error) {

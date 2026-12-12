@@ -15,6 +15,7 @@ import { isOpen, MAX_CHALLENGE_ATTEMPTS, wasCharged, type LedgerEntry, type Paym
 import type { User } from "../domain/user.js";
 import { hasExpired } from "../payments/cards.js";
 import type { Card, CheckoutState, PaymentGateway } from "../payments/gateway.js";
+import type { Notifier } from "../notifications/notifier.js";
 import type { Repositories, UnitOfWork } from "../repositories/ports.js";
 
 export type ConfirmInput = { card: Card } | { otp: string };
@@ -36,6 +37,7 @@ export class PaymentService {
     private readonly gateway: PaymentGateway,
     private readonly clock: Clock,
     private readonly currency: string,
+    private readonly notifier: Notifier,
   ) {}
 
   get gatewayName() {
@@ -189,12 +191,9 @@ export class PaymentService {
     await repos.payments.markSucceeded(payment.id, details, now);
     await repos.payments.record({ paymentId: payment.id, kind: "charge", amountPaise: payment.amountPaise, gatewayRef: details.gatewayPaymentRef, at: now });
 
-    if (booking.status === "pending") {
+    if (booking.status === "pending" || (booking.status === "expired" && (await repos.events.takeSeats(booking.eventId, booking.tickets, now)))) {
       await repos.bookings.markConfirmed(booking.id, now);
-      return "confirmed";
-    }
-    if (booking.status === "expired" && (await repos.events.takeSeats(booking.eventId, booking.tickets, now))) {
-      await repos.bookings.markConfirmed(booking.id, now);
+      await this.notifier.bookingConfirmed(repos, booking.id, now);
       return "confirmed";
     }
     await repos.payments.setStatus(payment.id, "refund_pending", now);
@@ -257,6 +256,7 @@ export class PaymentService {
       await repos.payments.setStatus(payment.id, "canceled", now);
       await repos.payments.record({ paymentId: payment.id, kind: "void", amountPaise: 0, detail: { reason: "hold_expired" }, at: now });
     }
+    await this.notifier.holdExpired(repos, booking.id, now);
   }
 
   /**
@@ -309,6 +309,7 @@ export class PaymentService {
       if (locked.status !== "refund_pending") return false;
       await repos.payments.markRefunded(locked.id, locked.amountPaise, now);
       await repos.payments.record({ paymentId: locked.id, kind: "refund", amountPaise: owed, gatewayRef: refundRef, at: now });
+      await this.notifier.refundIssued(repos, locked.bookingId, now);
       return true;
     });
   }

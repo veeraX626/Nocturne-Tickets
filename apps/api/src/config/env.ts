@@ -56,6 +56,18 @@ const schema = z
     PUBLIC_WEB_URL: z.string().trim().url().default("http://localhost:5174"),
     STRIPE_SECRET_KEY: optionalText,
     STRIPE_WEBHOOK_SECRET: optionalText,
+    DISPLAY_TIME_ZONE: z
+      .string()
+      .trim()
+      .default("Asia/Kolkata")
+      .refine((zone) => {
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: zone });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "DISPLAY_TIME_ZONE must be an IANA time zone such as Asia/Kolkata"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && (env.JWT_SECRET.length < 32 || env.JWT_SECRET === EXAMPLE_SECRET)) {
@@ -93,6 +105,7 @@ export interface Config {
     stripeSecretKey: string | undefined;
     stripeWebhookSecret: string | undefined;
   };
+  notifications: { timeZone: string };
 }
 
 /** Validate the environment. Throws one readable error listing every problem. */
@@ -124,5 +137,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       stripeSecretKey: env.STRIPE_SECRET_KEY,
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
     },
+    notifications: { timeZone: env.DISPLAY_TIME_ZONE },
   };
 }

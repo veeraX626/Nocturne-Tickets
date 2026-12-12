@@ -4,6 +4,7 @@
  */
 import { effectiveStatus, isCancellable, type BookingWithEvent, type GuestBooking } from "../domain/booking.js";
 import type { Event } from "../domain/event.js";
+import type { Notification } from "../domain/notification.js";
 import type { Payment } from "../domain/payment.js";
 import { toRupees } from "../domain/money.js";
 import { isAdmin, type User } from "../domain/user.js";
@@ -79,4 +80,15 @@ export const presentBooking = (booking: BookingWithEvent, now: Date) => ({
 export const presentGuestBooking = (booking: GuestBooking, now: Date) => ({
   ...presentBooking(booking, now),
   guest: { id: booking.guest.id, full_name: booking.guest.fullName, email: booking.guest.email },
+});
+
+export const presentNotification = (note: Notification) => ({
+  id: note.id,
+  kind: note.kind,
+  title: note.title,
+  body: note.body,
+  booking_id: note.bookingId,
+  link: note.link,
+  read_at: note.readAt?.toISOString() ?? null,
+  created_at: note.createdAt.toISOString(),
 });

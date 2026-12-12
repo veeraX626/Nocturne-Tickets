@@ -9,6 +9,7 @@ import type { Config } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { SystemClock, type Clock } from "./domain/clock.js";
 import type { UnitOfWork } from "./repositories/ports.js";
+import { Notifier } from "./notifications/notifier.js";
 import { PgUnitOfWork } from "./repositories/pg/unit-of-work.js";
 import { LoginThrottle } from "./security/login-throttle.js";
 import { BcryptPasswordHasher, type PasswordHasher } from "./security/password-hasher.js";
@@ -17,6 +18,7 @@ import { AuthService } from "./services/auth-service.js";
 import { BookingService } from "./services/booking-service.js";
 import { CatalogueService } from "./services/catalogue-service.js";
 import { HoldSweeper } from "./services/hold-sweeper.js";
+import { NotificationService } from "./services/notification-service.js";
 import { PaymentService } from "./services/payment-service.js";
 import type { PaymentGateway } from "./payments/gateway.js";
 import { SandboxGateway } from "./payments/sandbox-gateway.js";
@@ -34,6 +36,8 @@ export interface Container {
   bookings: BookingService;
   payments: PaymentService;
   sweeper: HoldSweeper;
+  notifier: Notifier;
+  notifications: NotificationService;
   close(): Promise<void>;
 }
 
@@ -59,11 +63,12 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
   const hasher = new BcryptPasswordHasher(config.bcryptRounds);
   const tokens = new JwtTokenService(config.jwt.secret, config.jwt.expiresInSeconds, clock);
   const throttle = new LoginThrottle(uow.repos.loginFailures, clock, config.login.attempts, config.login.windowSeconds);
-  const auth = new AuthService(uow, hasher, tokens, throttle);
+  const notifier = new Notifier({ publicWebUrl: config.payments.publicWebUrl, timeZone: config.notifications.timeZone });
+  const auth = new AuthService(uow, hasher, tokens, throttle, notifier, clock);
   const catalogue = new CatalogueService(uow, clock);
   const gateway = overrides.gateway ?? chooseGateway(config);
-  const payments = new PaymentService(uow, gateway, clock, config.payments.currency);
-  const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes);
+  const payments = new PaymentService(uow, gateway, clock, config.payments.currency, notifier);
+  const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes, notifier);
   const sweeper = new HoldSweeper(uow, payments, clock);
   catalogue.onWithdraw(bookings.voidBookingsOf);
   catalogue.afterWithdraw(bookings.refundWithdrawn);
@@ -80,6 +85,8 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
     bookings,
     payments,
     sweeper,
+    notifier,
+    notifications: new NotificationService(uow, clock),
     close: async () => {
       sweeper.stop();
       await pool.end();

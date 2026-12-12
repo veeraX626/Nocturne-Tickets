@@ -10,6 +10,7 @@ import type { Clock } from "../domain/clock.js";
 import { problems } from "../domain/errors.js";
 import { hasStarted, type Event } from "../domain/event.js";
 import { isAdmin, type User } from "../domain/user.js";
+import type { Notifier } from "../notifications/notifier.js";
 import type { Repositories, UnitOfWork } from "../repositories/ports.js";
 import type { PaymentService } from "./payment-service.js";
 
@@ -37,6 +38,7 @@ export class BookingService {
     private readonly clock: Clock,
     private readonly payments: PaymentService,
     private readonly holdMinutes: number,
+    private readonly notifier: Notifier,
   ) {}
 
   /**
@@ -52,6 +54,7 @@ export class BookingService {
       if (!event) throw seatRefusal(await repos.events.findLive(eventId), eventId, tickets, now);
       const bookingId = await this.insertBooking(repos, user, event, tickets, now);
       if (event.pricePaise > 0) await this.payments.newPaymentFor(repos, bookingId, event.pricePaise * tickets, now);
+      else await this.notifier.bookingConfirmed(repos, bookingId, now);
       return bookingId;
     });
     const booking = (await this.uow.repos.bookings.findWithEvent(id))!;
@@ -127,7 +130,9 @@ export class BookingService {
       }
       await repos.bookings.markCancelled(booking.id, now);
       await repos.events.returnSeats(booking.eventId, booking.tickets, now);
-      return this.payments.release(repos, booking.id, now, "cancelled_by_guest");
+      const plan = await this.payments.release(repos, booking.id, now, "cancelled_by_guest");
+      await this.notifier.bookingCancelled(repos, booking.id, now);
+      return plan;
     });
     // Refunds talk to the gateway, so they happen after the commit.
     await this.payments.afterRelease(plan);
@@ -137,7 +142,10 @@ export class BookingService {
   /** Withdrawal listener: an event leaving the programme cancels its bookings; paid ones get refunded. */
   readonly voidBookingsOf = async (repos: Repositories, event: Event, now: Date): Promise<void> => {
     const cancelled = await repos.bookings.cancelLiveForEvent(event.id, now);
-    for (const booking of cancelled) await this.payments.release(repos, booking.id, now, "event_withdrawn");
+    for (const booking of cancelled) {
+      await this.payments.release(repos, booking.id, now, "event_withdrawn");
+      await this.notifier.eventWithdrawn(repos, booking.id, now);
+    }
     const seats = cancelled.reduce((sum, booking) => sum + booking.tickets, 0);
     if (seats > 0) await repos.events.returnSeats(event.id, seats, now);
   };
