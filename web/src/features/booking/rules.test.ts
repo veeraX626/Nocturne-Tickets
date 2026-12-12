@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { anEvent } from "@/test/fixtures";
 
-import { availability, seatTone, ticketChoices } from "./rules";
+import { availability, clampTickets, MAX_PER_BOOKING, seatTone } from "./rules";
 
 const now = new Date("2027-01-10T12:00:00Z");
 
@@ -50,16 +50,25 @@ describe("seatTone", () => {
   });
 });
 
-describe("ticketChoices", () => {
-  it("offers one to eight quick picks", () => {
-    expect(ticketChoices(120)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+describe("clampTickets (the − / + stepper bounds)", () => {
+  it("never goes below one", () => {
+    expect(clampTickets(0, 50)).toBe(1);
+    expect(clampTickets(-4, 50)).toBe(1);
   });
 
-  it("never offers more than the seats left", () => {
-    expect(ticketChoices(3)).toEqual([1, 2, 3]);
+  it("never goes above the seats left", () => {
+    expect(clampTickets(9, 3)).toBe(3);
   });
 
-  it("offers nothing when sold out", () => {
-    expect(ticketChoices(0)).toEqual([]);
+  it("caps a single booking so a typo cannot buy a stadium", () => {
+    expect(clampTickets(5000, 9000)).toBe(MAX_PER_BOOKING);
+  });
+
+  it("rounds a typed fraction down to a whole ticket", () => {
+    expect(clampTickets(2.7, 10)).toBe(2);
+  });
+
+  it("keeps a valid count as it is", () => {
+    expect(clampTickets(4, 10)).toBe(4);
   });
 });
