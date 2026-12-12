@@ -8,7 +8,9 @@ import helmet from "helmet";
 
 import type { Container } from "../container.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { authenticate } from "./middleware/authenticate.js";
 import { authRoutes } from "./routes/auth.js";
+import { eventRoutes } from "./routes/events.js";
 import { healthRoutes } from "./routes/health.js";
 
 function trustProxySetting(raw: string): boolean | number | string {
@@ -44,6 +46,10 @@ export function createApp(container: Container): Express {
 
   app.use("/api", healthRoutes(container.pool));
   app.use("/api/auth", authRoutes(container.auth));
+
+  // Everything below needs a signed-in caller.
+  const signedIn = authenticate(container.auth);
+  app.use("/api/events", signedIn, eventRoutes(container.catalogue));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

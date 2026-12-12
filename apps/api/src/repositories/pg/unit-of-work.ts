@@ -2,6 +2,7 @@ import type pg from "pg";
 
 import { withTransaction, type Queryable } from "../../db/pool.js";
 import type { Repositories, UnitOfWork } from "../ports.js";
+import { PgEventRepository } from "./event-repository.js";
 import { PgLoginFailureRepository } from "./login-failure-repository.js";
 import { PgUserRepository } from "./user-repository.js";
 
@@ -9,6 +10,7 @@ function bind(db: Queryable): Repositories {
   return {
     users: new PgUserRepository(db),
     loginFailures: new PgLoginFailureRepository(db),
+    events: new PgEventRepository(db),
   };
 }
 

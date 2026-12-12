@@ -13,6 +13,7 @@ import { LoginThrottle } from "./security/login-throttle.js";
 import { BcryptPasswordHasher, type PasswordHasher } from "./security/password-hasher.js";
 import { JwtTokenService, type TokenService } from "./security/token-service.js";
 import { AuthService } from "./services/auth-service.js";
+import { CatalogueService } from "./services/catalogue-service.js";
 
 export interface Container {
   config: Config;
@@ -22,6 +23,7 @@ export interface Container {
   hasher: PasswordHasher;
   tokens: TokenService;
   auth: AuthService;
+  catalogue: CatalogueService;
   close(): Promise<void>;
 }
 
@@ -38,6 +40,7 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
   const tokens = new JwtTokenService(config.jwt.secret, config.jwt.expiresInSeconds, clock);
   const throttle = new LoginThrottle(uow.repos.loginFailures, clock, config.login.attempts, config.login.windowSeconds);
   const auth = new AuthService(uow, hasher, tokens, throttle);
+  const catalogue = new CatalogueService(uow, clock);
 
   return {
     config,
@@ -47,6 +50,7 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
     hasher,
     tokens,
     auth,
+    catalogue,
     close: () => pool.end(),
   };
 }

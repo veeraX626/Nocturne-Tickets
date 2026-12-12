@@ -2,6 +2,7 @@
  * Persistence ports. Services depend on these interfaces only; the pg
  * implementations live in ./pg and are chosen in the composition root.
  */
+import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
 export interface UserRepository {
@@ -20,9 +21,25 @@ export interface LoginFailureRepository {
   prune(before: Date): Promise<void>;
 }
 
+export interface EventRepository {
+  /** An event that has not been withdrawn. */
+  findLive(id: number): Promise<Event | undefined>;
+  /** Any event, withdrawn or not (bookings still point at withdrawn ones). */
+  findById(id: number): Promise<Event | undefined>;
+  /** A live event, locked FOR UPDATE until the transaction ends. */
+  lockLive(id: number): Promise<Event | undefined>;
+  listLive(options: { includePast: boolean; now: Date }): Promise<Event[]>;
+  search(criteria: SearchCriteria, now: Date): Promise<Event[]>;
+  /** Throws {@link DuplicateError} when the code is taken by a live event. */
+  insert(draft: EventDraft): Promise<Event>;
+  updateDetails(id: number, draft: Omit<EventDraft, "seatsAvailable">, now: Date): Promise<Event | undefined>;
+  withdraw(id: number, at: Date): Promise<void>;
+}
+
 export interface Repositories {
   users: UserRepository;
   loginFailures: LoginFailureRepository;
+  events: EventRepository;
 }
 
 /**

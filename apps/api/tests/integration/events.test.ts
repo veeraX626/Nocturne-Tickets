@@ -6,7 +6,7 @@ import { createEvent, registerGuest, signInAdmin, type Session } from "../suppor
 import { resetDatabase, startHarness } from "../support/harness.js";
 
 const clock = new FixedClock("2027-01-01T10:00:00Z");
-const harness = startHarness({ clock });
+const harness = startHarness({ clock }, { JWT_EXPIRES_IN: "30d" });
 const app = harness.app;
 afterAll(() => harness.close());
 
