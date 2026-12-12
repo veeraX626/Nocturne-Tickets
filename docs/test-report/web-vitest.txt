@@ -1,117 +1,30 @@
 
- RUN  v5.1.2 nocturne-tickets/web
+ RUN  v5.1.2 <repo>/web
       Coverage enabled with v8
 
- ✓ src/lib/covers.test.ts > coverFor > gives a demo event its own photograph, ignoring case 4ms
- ✓ src/lib/covers.test.ts > coverFor > picks from the category's set for any other event, the same pick every time 3ms
- ✓ src/lib/covers.test.ts > coverFor > offers a large version for wide frames 1ms
- ✓ src/lib/countdown.test.ts > countdown > splits the time left into days, hours, minutes and seconds 5ms
- ✓ src/lib/countdown.test.ts > countdown > drops part seconds rather than rounding up 1ms
- ✓ src/lib/countdown.test.ts > countdown > stops at zero once the moment has passed 0ms
- ✓ src/features/booking/rules.test.ts > availability > is open while seats are left and the event is ahead 5ms
- ✓ src/features/booking/rules.test.ts > availability > is sold out when no seats are left 1ms
- ✓ src/features/booking/rules.test.ts > availability > is started from the start time onwards, even with seats left 1ms
- ✓ src/features/booking/rules.test.ts > availability > reports started before sold out 1ms
- ✓ src/features/booking/rules.test.ts > seatTone > is calm with plenty of seats 1ms
- ✓ src/features/booking/rules.test.ts > seatTone > warns when ten or fewer are left 0ms
- ✓ src/features/booking/rules.test.ts > seatTone > warns when under a tenth of a big room is left 0ms
- ✓ src/features/booking/rules.test.ts > seatTone > is none when sold out 0ms
- ✓ src/features/booking/rules.test.ts > clampTickets (the − / + stepper bounds) > never goes below one 1ms
- ✓ src/features/booking/rules.test.ts > clampTickets (the − / + stepper bounds) > never goes above the seats left 0ms
- ✓ src/features/booking/rules.test.ts > clampTickets (the − / + stepper bounds) > caps a single booking so a typo cannot buy a stadium 0ms
- ✓ src/features/booking/rules.test.ts > clampTickets (the − / + stepper bounds) > rounds a typed fraction down to a whole ticket 0ms
- ✓ src/features/booking/rules.test.ts > clampTickets (the − / + stepper bounds) > keeps a valid count as it is 0ms
- ✓ src/lib/money.test.ts > formatRupees > drops the paise when there are none 4ms
- ✓ src/lib/money.test.ts > formatRupees > keeps two decimals when there are paise 1ms
- ✓ src/lib/money.test.ts > formatRupees > groups large amounts the Indian way 1ms
- ✓ src/lib/money.test.ts > formatRupees > calls a zero price free 0ms
- ✓ src/lib/money.test.ts > totalFor > multiplies without floating-point drift 0ms
- ✓ src/features/programme/timeline.test.ts > groupByDay > puts events on the local calendar day they start, soonest first 31ms
- ✓ src/features/programme/timeline.test.ts > groupByDay > names today and tomorrow, and spells out later days 3ms
- ✓ src/features/programme/timeline.test.ts > groupByDay > returns nothing for no events 1ms
- ✓ src/features/programme/timeline.test.ts > groupByMonth > gathers the days of each local month under its name, keeping each event's day 3ms
- ✓ src/features/programme/timeline.test.ts > groupByMonth > returns nothing for no events 2ms
- ✓ src/features/programme/filters.test.ts > filters in the address bar > round-trips through a query string 5ms
- ✓ src/features/programme/filters.test.ts > filters in the address bar > leaves empty fields out of the query string 2ms
- ✓ src/features/programme/filters.test.ts > filters in the address bar > ignores categories it does not know 1ms
- ✓ src/features/programme/filters.test.ts > filters in the address bar > knows when nothing is set 1ms
- ✓ src/features/programme/filters.test.ts > toSearchQuery > maps every filter onto the API's parameters 1ms
- ✓ src/features/programme/filters.test.ts > toSearchQuery > sends nothing for empty filters 0ms
-stderr | src/lib/http.test.ts > createHttp > posts JSON bodies
-TypeError: Body is unusable: Body has already been read
-    at consumeBody (node:internal/deps/undici/undici:7288:31)
-    at FetchRequest.json (node:internal/deps/undici/undici:7216:18)
-    at nocturne-tickets/web/src/lib/http.test.ts:53:41
-    at file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/msw/lib/_chunks/request-handler.js:272:21
-    at HttpHandler.run (file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/msw/lib/_chunks/request-handler.js:239:33)
-    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-    at async executeHandlers (file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/msw/lib/_chunks/execute-handlers.js:11:12)
-    at async until (file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/until-async/build/index.js:14:17)
-    at async InterceptorHttpNetworkFrame.resolve (file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/msw/lib/_chunks/interceptor-source.js:460:39)
-    at async Emitter.<anonymous> (file:///D:/Study%20Material/Friend/Veera%20Bhanushali/nocturne-tickets/web/node_modules/msw/lib/_chunks/interceptor-source.js:267:6)
-[MSW] Encountered an unhandled exception during the handler lookup for "POST http://api.test/api/events/7/book". Please see the original error above.
-
- ✓ src/lib/http.test.ts > createHttp > sends the bearer token and parses JSON 67ms
- ✓ src/lib/http.test.ts > createHttp > adds query parameters, repeating list values 11ms
- ✓ src/lib/http.test.ts > createHttp > posts JSON bodies 18ms
- ✓ src/lib/http.test.ts > createHttp > returns undefined for 204 No Content 5ms
- ✓ src/lib/http.test.ts > createHttp > turns a problem document into a ProblemError 12ms
- ✓ src/lib/http.test.ts > createHttp > collects field errors from validation problems 5ms
- ✓ src/lib/http.test.ts > createHttp > reports an expired session on 401 when a token was sent 5ms
- ✓ src/lib/http.test.ts > createHttp > does not report expiry for a failed sign-in (no token sent) 6ms
- ✓ src/lib/http.test.ts > createHttp > explains when the server cannot be reached 5ms
- ✓ src/lib/http.test.ts > createHttp > copes with a non-JSON error page 6ms
- ✓ src/app/App.test.tsx > signing in and out > sends a signed-out visitor to the sign-in page 103ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > lists upcoming events with venue, price and seats left 189ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > lists every event with its code and seats 178ms
- ✓ src/features/tickets/MyTicketsPage.test.tsx > my tickets > lists bookings with reference, tickets and total 171ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > disables Book for sold-out events and says why 50ms
- ✓ src/features/tickets/MyTicketsPage.test.tsx > my tickets > cancels only after an inline confirmation 311ms
- ✓ src/features/tickets/MyTicketsPage.test.tsx > my tickets > offers no cancel button when a booking can no longer be cancelled 43ms
- ✓ src/features/tickets/MyTicketsPage.test.tsx > my tickets > marks bookings for withdrawn events 35ms
- ✓ src/features/tickets/MyTicketsPage.test.tsx > my tickets > points to the programme when there are no bookings 33ms
- ✓ src/app/App.test.tsx > signing in and out > signs in and lands on the programme 600ms
- ✓ src/app/App.test.tsx > signing in and out > shows the server's reason when sign-in fails 640ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > schedules a new event 1451ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > disables Book for events that have started 1570ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > says so plainly when nothing is on 44ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > filters by category through the search API and keeps it in the address bar 109ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > searches by text and price, and clears back to everything 326ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > reads filters from a shared link 48ms
- ✓ src/features/programme/ProgrammePage.test.tsx > the programme > explains when no event matches the filters 30ms
- ✓ src/app/App.test.tsx > signing in and out > creates an account and shows field errors from the API next to the field 964ms
- ✓ src/app/App.test.tsx > signing in and out > signs out from the navigation 60ms
- ✓ src/app/App.test.tsx > signing in and out > returns to sign-in when the API says the session expired 28ms
- ✓ src/app/App.test.tsx > signing in and out > hides the box office from guests 29ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > shows a duplicate code as an error on the code field 872ms
- ✓ src/features/programme/ProgrammePage.test.tsx > booking from the programme > books tickets with the − / + stepper and shows the live total 280ms
- ✓ src/features/programme/ProgrammePage.test.tsx > booking from the programme > stops at the seats left 159ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > edits an event's details 304ms
- ✓ src/features/programme/ProgrammePage.test.tsx > booking from the programme > shows the server's reason when a booking is refused 219ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > adds seats with the − / + stepper 341ms
- ✓ src/features/boxoffice/BoxOfficePage.test.tsx > the box office (admins) > deletes an event after confirming 187ms
 
  Test Files  11 passed (11)
-      Tests  74 passed (74)
-   Start at  13:49:12
-   Duration  11.97s (import 38%, environment 33%, tests 16%, setup 10%, worker 1%, transform 1%)
+      Tests  82 passed (82)
+   Start at  14:30:56
+   Duration  9.93s (import 33%, environment 31%, tests 23%, setup 11%, worker 1%, transform 1%)
 
  % Coverage report from v8
 
 =============================== Coverage summary ===============================
-Statements   : 94.87% ( 518/546 )
-Branches     : 89.44% ( 373/417 )
-Functions    : 91.44% ( 203/222 )
-Lines        : 94.71% ( 448/473 )
+Statements   : 92.62% ( 590/637 )
+Branches     : 89% ( 437/491 )
+Functions    : 89.31% ( 234/262 )
+Lines        : 92.55% ( 510/551 )
 ================================================================================
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   94.87 |    89.44 |   91.44 |   94.71 |                   
+All files          |   92.62 |       89 |   89.31 |   92.55 |                   
  features/booking  |   94.44 |     86.2 |   83.33 |   93.33 |                   
   BookingSheet.tsx |    91.3 |    77.77 |   77.77 |   90.47 | 95-126            
- ...ures/boxoffice |   91.08 |    78.08 |   95.45 |   92.22 |                   
-  ...fficePage.tsx |   98.11 |    83.72 |   96.29 |   97.91 | 189               
+ ...ures/boxoffice |   91.66 |    83.17 |    91.8 |    92.3 |                   
+  ...ingsPanel.tsx |   91.17 |    96.42 |   78.57 |   90.32 | 127,148,256       
+  ...fficePage.tsx |   98.36 |    83.67 |   96.66 |   98.21 | 225               
   EventForm.tsx    |   83.33 |       70 |   94.11 |   85.71 | ...8,82,89-90,150 
  ...ures/programme |   89.62 |    89.91 |   76.08 |   89.07 |                   
   EventCard.tsx    |      75 |      100 |      50 |      75 | 62                
@@ -121,12 +34,13 @@ All files          |   94.87 |    89.44 |   91.44 |   94.71 |
   filters.ts       |   88.88 |       75 |   85.71 |    86.2 | 55-58             
   timeline.ts      |     100 |    78.94 |     100 |     100 | 31,43-45          
  features/session  |     100 |    88.23 |     100 |     100 |                   
-  AuthPages.tsx    |     100 |       80 |     100 |     100 | 111-143           
- features/tickets  |   95.45 |       90 |   91.66 |      95 |                   
-  ...cketsPage.tsx |   95.45 |       90 |   91.66 |      95 | 134               
- ui                |   96.96 |    92.04 |   88.88 |   96.61 |                   
-  Field.tsx        |     100 |       90 |     100 |     100 | 50                
+  AuthPages.tsx    |     100 |       80 |     100 |     100 | 110-141           
+ features/tickets  |      95 |    85.41 |   95.23 |   96.87 |                   
+  ...cketsPage.tsx |      95 |    85.41 |   95.23 |   96.87 | 207               
+ ui                |    82.1 |       90 |    77.5 |   82.14 |                   
+  Field.tsx        |     100 |       95 |     100 |     100 | 81                
   States.tsx       |   66.66 |      100 |   66.66 |   66.66 | 20                
   Stepper.tsx      |   93.33 |    86.66 |      80 |   93.33 | 77                
+  Tabs.tsx         |   31.81 |    66.66 |   33.33 |      35 | 13-16,41-48,65    
   modalContext.ts  |     100 |      100 |      50 |     100 |                   
 -------------------|---------|----------|---------|---------|-------------------
