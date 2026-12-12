@@ -1,1 +1,151 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/*
+ * Nocturne, the night network.
+ * Each category is a line on a night-bus map; the plum "night" panel holds the
+ * map, and the lilac-white "paper" holds the timetable.
+ */
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-night: #24103a;
+  --color-night-raised: #341b51;
+  --color-night-line: #4b3170;
+  --color-moon: #f3e9ff;
+  --color-paper: #f6f5f9;
+  --color-card: #ffffff;
+  --color-ink: #1a1423;
+  --color-ink-soft: #5e5670;
+  --color-rule: #ddd8e6;
+  --color-good: #218358;
+  --color-warn: #b54708;
+  --color-bad: #ce2c31;
+
+  /* Line colours: the bright one draws the line, the deep one is safe for text. */
+  --color-concert: #e5484d;
+  --color-concert-ink: #ce2c31;
+  --color-conference: #0091ff;
+  --color-conference-ink: #0d74ce;
+  --color-sports: #30a46c;
+  --color-sports-ink: #218358;
+  --color-theatre: #8e4ec6;
+  --color-theatre-ink: #8145b5;
+  --color-workshop: #f76b15;
+  --color-workshop-ink: #cc4e00;
+  --color-festival: #d6409f;
+  --color-festival-ink: #c2298a;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Archivo's width axis is the signature: headlines run extra-wide. */
+@utility wide {
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
+}
+@utility semi-wide {
+  font-stretch: 112%;
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.08;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-conference);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--color-theatre);
+    color: white;
+  }
+
+  /* No browser spinner arrows anywhere: numbers get explicit − / + buttons. */
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  dialog::backdrop {
+    background: rgb(36 16 58 / 0.55);
+    backdrop-filter: blur(2px);
+  }
+}
+
+/* The one orchestrated moment: night lines draw themselves into the station. */
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: var(--length, 900);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes station-arrive {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.draw-line {
+  stroke-dasharray: var(--length, 900);
+  animation: draw-line 1.4s var(--ease-out-quint) both;
+}
+.station-arrive {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: station-arrive 0.5s var(--ease-out-quint) both;
+}
+.sheet-in {
+  animation: sheet-in 0.28s var(--ease-out-quint) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw-line,
+  .station-arrive,
+  .sheet-in {
+    animation: none;
+  }
+}

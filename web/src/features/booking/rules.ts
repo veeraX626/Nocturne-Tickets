@@ -21,10 +21,11 @@ export function seatTone(event: EventItem): SeatTone {
   return "plenty";
 }
 
-export const QUICK_PICKS = 8;
+/** One booking can hold at most this many tickets; larger groups book twice. */
+export const MAX_PER_BOOKING = 20;
 
-/** The one-tap ticket counts to offer: 1 up to eight, never more than the seats left. */
-export function ticketChoices(seatsLeft: number): number[] {
-  const top = Math.max(0, Math.min(QUICK_PICKS, seatsLeft));
-  return Array.from({ length: top }, (_, i) => i + 1);
+/** Keep a ticket count inside what the − / + stepper allows: 1 to min(seats left, 20). */
+export function clampTickets(wanted: number, seatsLeft: number): number {
+  const ceiling = Math.max(1, Math.min(seatsLeft, MAX_PER_BOOKING));
+  return Math.min(ceiling, Math.max(1, Math.floor(wanted)));
 }

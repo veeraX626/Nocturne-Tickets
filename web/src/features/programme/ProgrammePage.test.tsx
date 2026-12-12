@@ -118,7 +118,7 @@ describe("booking from the programme", () => {
     expect(within(sheet).getByLabelText("Tickets")).toHaveValue("3");
     expect(within(sheet).getByTestId("total")).toHaveTextContent("₹5,400");
 
-    await user.click(within(sheet).getByRole("button", { name: "Pay ₹5,400 and book" }));
+    await user.click(within(sheet).getByRole("button", { name: "Book 3 tickets for ₹5,400" }));
 
     expect(await within(sheet).findByText("K7QF-2MXD")).toBeInTheDocument();
     expect(within(sheet).getByText(/3 tickets booked/i)).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe("booking from the programme", () => {
     await user.click(within(sheet).getByRole("button", { name: "More tickets" }));
     db.events[0]!.seats_available = 1; // someone else books in the meantime
 
-    await user.click(within(sheet).getByRole("button", { name: /and book$/ }));
+    await user.click(within(sheet).getByRole("button", { name: /^Book \d+ tickets? for/ }));
 
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("Only 1 seats are left for LANTERN.");
   });

@@ -1,11 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 
 import { resetDb, server } from "./fakeApi";
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeEach(() => resetDb());
 afterEach(() => {
   cleanup();
   server.resetHandlers();
