@@ -20,8 +20,10 @@ export function Modal({
 
   useEffect(() => {
     const node = ref.current;
+    // Open once. No close() in a cleanup: unmounting removes the dialog from
+    // the top layer anyway, and close() would fire onClose and unmount it
+    // again under StrictMode's double-run effects.
     if (node && !node.open) node.showModal();
-    return () => node?.close();
   }, []);
 
   return (
