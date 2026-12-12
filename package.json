@@ -4,6 +4,7 @@
   "version": "2.0.0",
   "description": "Nocturne: book seats for tonight's programme. Express + PostgreSQL API, React + Tailwind SPA.",
   "workspaces": [
+    "apps/api",
     "apps/web"
   ],
   "scripts": {
