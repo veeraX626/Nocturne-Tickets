@@ -4,7 +4,9 @@
 #   docker compose up --build -d
 #   docker compose --profile seed run --rm seed     # optional: demo programme + box office account
 #
-# Open http://localhost:8080. Backups land in ./backups (see scripts/db).
+# Open http://localhost:8080. Emails the app sends land in Mailpit at
+# http://localhost:8025 until SMTP_URL points at a real provider.
+# Backups land in ./backups (see scripts/db).
 name: nocturne
 
 x-api-env: &api-env
@@ -20,6 +22,11 @@ x-api-env: &api-env
   PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:8080}
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  DISPLAY_TIME_ZONE: ${DISPLAY_TIME_ZONE:-Asia/Kolkata}
+  EMAIL_TRANSPORT: smtp
+  SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+  EMAIL_FROM: ${EMAIL_FROM:-Nocturne <tickets@nocturne.local>}
+  EMAIL_MAX_ATTEMPTS: ${EMAIL_MAX_ATTEMPTS:-6}
 
 services:
   db:
@@ -56,6 +63,26 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+
+  # Catches every email the API sends and shows it at http://localhost:8025.
+  # Point SMTP_URL at your provider (SES, Postmark, Mailgun...) to send for real;
+  # Mailpit then simply receives nothing.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   web:
     build:

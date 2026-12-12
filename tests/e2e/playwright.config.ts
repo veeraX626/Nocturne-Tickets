@@ -2,18 +2,23 @@
  * End-to-end tests against the real stack: the browser drives the Vite dev
  * server, which proxies /api to the Express API running on its own
  * PostgreSQL database (emptied, migrated and seeded with the demo programme
- * before the run). Payments go through the built-in sandbox gateway.
+ * before the run). Payments go through the built-in sandbox gateway, and
+ * emails are written as .eml files to a temporary folder.
  * Nothing is mocked.
  *
  *   npm run test:e2e        (from the repository root)
  */
 import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
 // Set once in the main process; workers inherit the environment.
 process.env.E2E_ADMIN_EMAIL ??= "host@nocturne.app";
 process.env.E2E_ADMIN_PASSWORD ??= `E2e-${randomBytes(6).toString("hex")}`;
+// Emails the API sends during the run are written here as .eml files.
+process.env.E2E_OUTBOX_DIR ??= join(tmpdir(), `nocturne-e2e-outbox-${randomBytes(4).toString("hex")}`);
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/nocturne_e2e";
 
 const API_PORT = 4011;
@@ -62,6 +67,9 @@ export default defineConfig({
         PAYMENT_GATEWAY: "sandbox",
         HOLD_MINUTES: "10",
         PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`,
+        EMAIL_TRANSPORT: "file",
+        EMAIL_OUTBOX_DIR: process.env.E2E_OUTBOX_DIR,
+        EMAIL_DISPATCH_SECONDS: "1",
       },
     },
     {

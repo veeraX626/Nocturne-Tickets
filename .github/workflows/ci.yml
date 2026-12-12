@@ -151,6 +151,18 @@ jobs:
             http://localhost:8080/api/auth/login | jq -r .access_token)
           count=$(curl -fsS -H "Authorization: Bearer $token" http://localhost:8080/api/events | jq length)
           test "$count" -ge 1
+      - name: A new guest's welcome email reaches Mailpit over SMTP
+        run: |
+          guest="ci-$(openssl rand -hex 4)@example.com"
+          curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"full_name\":\"Ci Guest\",\"email\":\"$guest\",\"password\":\"opening-night\"}" \
+            http://localhost:8080/api/auth/register > /dev/null
+          for i in $(seq 1 30); do
+            subject=$(curl -fsS "http://localhost:8025/api/v1/search?query=to:$guest" | jq -r '.messages[0].Subject // empty')
+            if [ -n "$subject" ]; then echo "$subject"; echo "$subject" | grep -q "Welcome to Nocturne"; exit $?; fi
+            sleep 1
+          done
+          echo "no email for $guest"; exit 1
       - name: Back up the database
         run: |
           docker compose exec -T db-backup /scripts/backup.sh
