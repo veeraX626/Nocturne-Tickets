@@ -62,3 +62,21 @@ export interface Booking {
     withdrawn: boolean;
   };
 }
+
+/** Who made a booking, as the box office sees it. */
+export interface Guest {
+  id: number;
+  full_name: string;
+  email: string;
+}
+
+export interface GuestBooking extends Booking {
+  guest: Guest;
+}
+
+export interface BookingPage {
+  items: GuestBooking[];
+  total: number;
+  limit: number;
+  offset: number;
+}

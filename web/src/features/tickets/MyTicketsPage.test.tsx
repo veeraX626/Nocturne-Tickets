@@ -52,6 +52,38 @@ describe("my tickets", () => {
     expect(pass).toHaveTextContent(/withdrawn by the organiser/i);
   });
 
+  it("sorts bookings into upcoming, past and cancelled", async () => {
+    const lastWeek = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    db.bookings = [
+      aBooking({ reference: "SOON-2345" }),
+      aBooking({ reference: "DONE-2345", cancellable: false, event: { ...aBooking().event, starts_at: lastWeek } }),
+      aBooking({ reference: "GONE-2345", status: "cancelled", cancellable: false }),
+    ];
+    const { user } = renderApp("/tickets", GUEST);
+    await screen.findByRole("article", { name: /SOON-2345/ });
+    const tabs = screen.getByRole("tablist", { name: "Show bookings" });
+
+    await user.click(within(tabs).getByRole("tab", { name: "Past 1" }));
+    expect(screen.getByRole("article", { name: /DONE-2345/ })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /SOON-2345/ })).not.toBeInTheDocument();
+
+    await user.click(within(tabs).getByRole("tab", { name: "Cancelled 1" }));
+    expect(screen.getByRole("article", { name: /GONE-2345/ })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /DONE-2345/ })).not.toBeInTheDocument();
+
+    await user.click(within(tabs).getByRole("tab", { name: "Upcoming 1" }));
+    expect(screen.getByRole("article", { name: /SOON-2345/ })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: /GONE-2345/ })).not.toBeInTheDocument();
+  });
+
+  it("shows whose account this is", async () => {
+    renderApp("/tickets", GUEST);
+
+    const account = await screen.findByRole("region", { name: "Your account" });
+    expect(account).toHaveTextContent("Mira Kapoor");
+    expect(account).toHaveTextContent("mira@example.com");
+  });
+
   it("points to the programme when there are no bookings", async () => {
     renderApp("/tickets", GUEST);
 

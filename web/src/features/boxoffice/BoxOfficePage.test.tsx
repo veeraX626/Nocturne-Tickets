@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN, db, resetDb } from "@/test/fakeApi";
-import { anEvent } from "@/test/fixtures";
+import { aBooking, anEvent } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 
 describe("the box office (admins)", () => {
@@ -94,5 +94,79 @@ describe("the box office (admins)", () => {
 
     await waitFor(() => expect(screen.queryByRole("row", { name: /Doomed/ })).not.toBeInTheDocument());
     expect(db.events).toEqual([]);
+  });
+});
+
+describe("the booking overview (admins)", () => {
+  const mira = { id: 1, full_name: "Mira Kapoor", email: "mira@example.com" };
+  const ravi = { id: 3, full_name: "Ravi Shah", email: "ravi@example.com" };
+
+  it("lists every booking with who made it and narrows the list down", async () => {
+    resetDb();
+    db.bookings = [
+      { ...aBooking({ reference: "KEEP-2345", tickets: 2, total_price: 2500 }), guest: mira },
+      { ...aBooking({ reference: "DROP-6789", status: "cancelled", cancellable: false }), guest: ravi },
+    ];
+    const { user } = renderApp("/box-office", ADMIN);
+
+    await user.click(await screen.findByRole("tab", { name: "Bookings" }));
+    const kept = await screen.findByRole("row", { name: /KEEP-2345/ });
+    expect(kept).toHaveTextContent("Mira Kapoor");
+    expect(kept).toHaveTextContent("mira@example.com");
+    expect(kept).toHaveTextContent("₹2,500");
+    expect(kept).toHaveTextContent("Confirmed");
+    expect(screen.getByText("2 bookings")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Status"), "cancelled");
+    await waitFor(() => expect(screen.queryByRole("row", { name: /KEEP-2345/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("row", { name: /DROP-6789/ })).toHaveTextContent("Ravi Shah");
+
+    await user.selectOptions(screen.getByLabelText("Status"), "");
+    await user.type(screen.getByLabelText("Find a booking"), "mira{Enter}");
+    await waitFor(() => expect(screen.queryByRole("row", { name: /DROP-6789/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("row", { name: /KEEP-2345/ })).toBeInTheDocument();
+    expect(db.requests.at(-1)).toContain("q=mira");
+  });
+
+  it("opens the bookings for one event from its row", async () => {
+    const jazz = anEvent({ name: "Monsoon Jazz Sessions" });
+    resetDb([jazz]);
+    db.bookings = [{ ...aBooking({ reference: "JAZZ-2345", event: { ...aBooking().event, id: jazz.id, name: jazz.name } }), guest: mira }];
+    const { user } = renderApp("/box-office", ADMIN);
+
+    await user.click(await screen.findByRole("button", { name: "Bookings for Monsoon Jazz Sessions" }));
+
+    expect(screen.getByRole("tab", { name: "Bookings" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("row", { name: /JAZZ-2345/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Event")).toHaveValue(String(jazz.id));
+    expect(db.requests.at(-1)).toContain(`event_id=${jazz.id}`);
+  });
+
+  it("pages through a long list", async () => {
+    resetDb();
+    db.bookings = Array.from({ length: 30 }, (_, i) => ({
+      ...aBooking({ reference: `PAGE-${String(1000 + i)}` }),
+      guest: mira,
+    }));
+    const { user } = renderApp("/box-office", ADMIN);
+
+    await user.click(await screen.findByRole("tab", { name: "Bookings" }));
+    expect(await screen.findByText("Showing 1–25 of 30")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(await screen.findByText("Showing 26–30 of 30")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /PAGE-1029/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  it("says so when nothing matches", async () => {
+    resetDb();
+    const { user } = renderApp("/box-office", ADMIN);
+
+    await user.click(await screen.findByRole("tab", { name: "Bookings" }));
+
+    expect(await screen.findByText("No bookings match.")).toBeInTheDocument();
   });
 });

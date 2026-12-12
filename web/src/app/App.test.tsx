@@ -1,7 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { db, GUEST, resetDb } from "@/test/fakeApi";
+import { http, HttpResponse } from "msw";
+
+import { db, GUEST, resetDb, server } from "@/test/fakeApi";
 import { anEvent } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 
@@ -32,6 +34,38 @@ describe("signing in and out", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Email or password is incorrect.");
+  });
+
+  it("shows and hides the password on request", async () => {
+    const { user } = renderApp("/sign-in");
+    const field = screen.getByLabelText("Password");
+    await user.type(field, "opening-night");
+    expect(field).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field).toHaveAttribute("type", "text");
+    expect(field).toHaveValue("opening-night");
+
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field).toHaveAttribute("type", "password");
+  });
+
+  it("explains a sign-in lock-out from too many attempts", async () => {
+    server.use(
+      http.post("/api/auth/login", () =>
+        HttpResponse.json(
+          { type: "urn:nocturne:problem:too-many-attempts", title: "", status: 429, detail: "Too many sign-in attempts for this account. Try again in 840 seconds.", retry_after: 840 },
+          { status: 429, headers: { "content-type": "application/problem+json", "retry-after": "840" } },
+        ),
+      ),
+    );
+    const { user } = renderApp("/sign-in");
+
+    await user.type(screen.getByLabelText("Email"), "mira@example.com");
+    await user.type(screen.getByLabelText("Password"), "opening-night");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many sign-in attempts for this account. Try again in 14 minutes.");
   });
 
   it("creates an account and shows field errors from the API next to the field", async () => {

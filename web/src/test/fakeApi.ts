@@ -5,7 +5,7 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import type { Account, Booking, EventDraft, EventItem } from "@/lib/types";
+import type { Account, Booking, EventDraft, EventItem, Guest } from "@/lib/types";
 
 import { anEvent } from "./fixtures";
 
@@ -18,9 +18,12 @@ const problem = (status: number, slug: string, detail: string, extra: object = {
 export const GUEST: Account = { id: 1, full_name: "Mira Kapoor", email: "mira@example.com", is_admin: false };
 export const ADMIN: Account = { id: 2, full_name: "House Manager", email: "host@nocturne.app", is_admin: true };
 
+/** A booking as stored: who made it rides along, defaulting to the test guest. */
+type Stored = Booking & { guest?: Guest };
+
 interface State {
   events: EventItem[];
-  bookings: Booking[];
+  bookings: Stored[];
   accounts: (Account & { password: string })[];
   requests: string[];
 }
@@ -129,6 +132,27 @@ export const handlers = [
   http.get("/api/bookings/me", ({ request }) =>
     caller(request) ? HttpResponse.json(db.bookings) : problem(401, "unauthenticated", "Your session has expired."),
   ),
+
+  http.get("/api/bookings", ({ request }) => {
+    if (!caller(request)?.is_admin) return problem(403, "forbidden", "Admins only.");
+    db.requests.push(new URL(request.url).search);
+    const params = new URL(request.url).searchParams;
+    const q = params.get("q")?.toLowerCase();
+    const status = params.get("status");
+    const eventId = params.get("event_id");
+    const limit = Number(params.get("limit") ?? 50);
+    const offset = Number(params.get("offset") ?? 0);
+    const { id, full_name, email } = GUEST;
+    const matching = db.bookings
+      .map((b) => ({ ...b, guest: b.guest ?? { id, full_name, email } }))
+      .filter(
+        (b) =>
+          (!q || `${b.reference} ${b.guest.full_name} ${b.guest.email}`.toLowerCase().includes(q)) &&
+          (!status || b.status === status) &&
+          (!eventId || b.event.id === Number(eventId)),
+      );
+    return HttpResponse.json({ items: matching.slice(offset, offset + limit), total: matching.length, limit, offset });
+  }),
 
   http.post("/api/bookings/:id/cancel", ({ params }) => {
     const booking = db.bookings.find((b) => b.id === Number(params.id));
