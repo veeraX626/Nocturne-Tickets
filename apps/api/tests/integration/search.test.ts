@@ -80,7 +80,7 @@ describe("GET /api/events/search", () => {
 
   it("treats % and _ as plain characters, not wildcards", async () => {
     expect(await codes(`q=${encodeURIComponent("100%")}`)).toEqual(["PCT-100"]);
-    expect(await codes("name=r_s")).toEqual([]);
+    expect(await codes("name=ga_")).toEqual([]); // as a wildcard, _ would match "Ragas"
     expect(await codes("name=under_")).toEqual(["UNDER-SC"]);
   });
 

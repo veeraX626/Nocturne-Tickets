@@ -14,10 +14,11 @@ export const text = (field: string, max: number, min = 1) =>
 export function validate<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const result = schema.safeParse(input ?? {});
   if (result.success) return result.data;
-  const errors: FieldError[] = result.error.issues.map((issue) => ({
-    field: issue.path.map(String).join("."),
-    message: issue.message,
-  }));
+  const errors: FieldError[] = result.error.issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map((key) => ({ field: key, message: `${key} is not a recognised field` }))
+      : [{ field: issue.path.map(String).join("."), message: issue.message }],
+  );
   const first = errors[0];
   const detail = first ? (first.field ? `${first.field}: ${first.message}` : first.message) : "Invalid request";
   throw problems.invalid(detail, errors);

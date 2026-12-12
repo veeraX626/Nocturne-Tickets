@@ -5,6 +5,7 @@ import { isAdmin } from "../../domain/user.js";
 import type { CatalogueService } from "../../services/catalogue-service.js";
 import { validate } from "../../validators/common.js";
 import { eventDraftSchema, parseId } from "../../validators/events.js";
+import { searchSchema } from "../../validators/search.js";
 import { authorize, currentUser } from "../middleware/authenticate.js";
 import { presentEvent } from "../presenters.js";
 
@@ -24,7 +25,11 @@ export function eventRoutes(catalogue: CatalogueService, extra: (router: Router)
     response.json((await catalogue.programme(includePast)).map(presentEvent));
   });
 
-  // Routes that must win over "/:id" (search) are registered by the caller here.
+  // Declared before "/:id", so "search" is never read as an id.
+  router.get("/search", async (request, response) => {
+    response.json((await catalogue.search(validate(searchSchema, request.query))).map(presentEvent));
+  });
+
   extra(router);
 
   router.post("/", admin, async (request, response) => {
