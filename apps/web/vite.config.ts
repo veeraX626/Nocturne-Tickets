@@ -4,15 +4,16 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// In development the API runs on :8000 and Vite proxies /api to it, so the
-// browser only ever talks to one origin.
-const apiTarget = process.env.NOCTURNE_API ?? "http://127.0.0.1:8000";
+// In development the Express API runs on :4000 and Vite proxies /api to it,
+// so the browser only ever talks to one origin.
+const apiTarget = process.env.NOCTURNE_API ?? "http://127.0.0.1:4000";
 
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
-    port: 5173,
+    port: 5174,
+    strictPort: true,
     proxy: { "/api": { target: apiTarget, changeOrigin: true } },
   },
   test: {
