@@ -10,6 +10,7 @@ import type { Container } from "../container.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { authenticate } from "./middleware/authenticate.js";
 import { authRoutes } from "./routes/auth.js";
+import { bookingRoutes, eventBookingRoutes } from "./routes/bookings.js";
 import { eventRoutes } from "./routes/events.js";
 import { healthRoutes } from "./routes/health.js";
 
@@ -49,7 +50,8 @@ export function createApp(container: Container): Express {
 
   // Everything below needs a signed-in caller.
   const signedIn = authenticate(container.auth);
-  app.use("/api/events", signedIn, eventRoutes(container.catalogue));
+  app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock)));
+  app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.clock));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

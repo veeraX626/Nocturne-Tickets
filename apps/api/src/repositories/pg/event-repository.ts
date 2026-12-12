@@ -124,6 +124,41 @@ export class PgEventRepository implements EventRepository {
     }
   }
 
+  /**
+   * Take `seats` in one atomic, conditional UPDATE: it only succeeds while the
+   * event is live, has not started and still has that many seats. No
+   * read-then-write, so concurrent buyers can never oversell.
+   */
+  async takeSeats(id: number, seats: number, now: Date): Promise<Event | undefined> {
+    const { rows } = await this.db.query<EventRow>(
+      `UPDATE events
+          SET seats_available = seats_available - $2, updated_at = $3
+        WHERE id = $1 AND withdrawn_at IS NULL AND starts_at > $3 AND seats_available >= $2
+        RETURNING *`,
+      [id, seats, now],
+    );
+    return rows[0] && toEvent(rows[0]);
+  }
+
+  async returnSeats(id: number, seats: number, now: Date): Promise<void> {
+    await this.db.query(
+      "UPDATE events SET seats_available = seats_available + $2, updated_at = $3 WHERE id = $1",
+      [id, seats, now],
+    );
+  }
+
+  /** Grow a live, not-yet-started event by `seats` (capacity too). */
+  async addSeats(id: number, seats: number, now: Date): Promise<Event | undefined> {
+    const { rows } = await this.db.query<EventRow>(
+      `UPDATE events
+          SET seats_available = seats_available + $2, capacity = capacity + $2, updated_at = $3
+        WHERE id = $1 AND withdrawn_at IS NULL AND starts_at > $3
+        RETURNING *`,
+      [id, seats, now],
+    );
+    return rows[0] && toEvent(rows[0]);
+  }
+
   async withdraw(id: number, at: Date): Promise<void> {
     await this.db.query("UPDATE events SET withdrawn_at = $2, updated_at = $2 WHERE id = $1", [id, at]);
   }

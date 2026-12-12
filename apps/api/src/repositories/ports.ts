@@ -2,6 +2,7 @@
  * Persistence ports. Services depend on these interfaces only; the pg
  * implementations live in ./pg and are chosen in the composition root.
  */
+import type { Booking, BookingCriteria, BookingWithEvent, GuestBooking, NewBooking } from "../domain/booking.js";
 import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
@@ -34,12 +35,29 @@ export interface EventRepository {
   insert(draft: EventDraft): Promise<Event>;
   updateDetails(id: number, draft: Omit<EventDraft, "seatsAvailable">, now: Date): Promise<Event | undefined>;
   withdraw(id: number, at: Date): Promise<void>;
+  /** Atomically take seats from a live, not-started event with enough left; undefined if any check fails. */
+  takeSeats(id: number, seats: number, now: Date): Promise<Event | undefined>;
+  returnSeats(id: number, seats: number, now: Date): Promise<void>;
+  addSeats(id: number, seats: number, now: Date): Promise<Event | undefined>;
+}
+
+export interface BookingRepository {
+  /** Undefined when the reference is already taken (the caller draws another). */
+  insert(booking: NewBooking): Promise<Booking | undefined>;
+  findWithEvent(id: number): Promise<BookingWithEvent | undefined>;
+  /** The booking and its event, both locked FOR UPDATE until the transaction ends. */
+  lockWithEvent(id: number): Promise<BookingWithEvent | undefined>;
+  listForUser(userId: number): Promise<BookingWithEvent[]>;
+  overview(criteria: BookingCriteria): Promise<{ items: GuestBooking[]; total: number }>;
+  markCancelled(id: number, at: Date): Promise<void>;
+  cancelConfirmedForEvent(eventId: number, at: Date): Promise<Booking[]>;
 }
 
 export interface Repositories {
   users: UserRepository;
   loginFailures: LoginFailureRepository;
   events: EventRepository;
+  bookings: BookingRepository;
 }
 
 /**
