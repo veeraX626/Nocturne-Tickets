@@ -116,3 +116,53 @@ export interface BookingPage {
   limit: number;
   offset: number;
 }
+
+export type NotificationKind = "welcome" | "booking_confirmed" | "hold_expired" | "booking_cancelled" | "refund_issued" | "event_withdrawn";
+
+/** Something that happened to one of your bookings (or your account). */
+export interface NotificationItem {
+  id: number;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  booking_id: number | null;
+  /** Where in the app it points, e.g. /tickets. */
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  unread: number;
+}
+
+export type EmailStatus = "queued" | "sending" | "sent" | "failed";
+
+/** An email in the outbox, as the box office lists it. */
+export interface OutboxEmail {
+  id: number;
+  kind: string;
+  to_address: string;
+  to_name: string;
+  subject: string;
+  status: EmailStatus;
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  message_id: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface OutboxEmailDetail extends OutboxEmail {
+  text_body: string;
+  html_body: string;
+}
+
+export interface EmailPage {
+  items: OutboxEmail[];
+  total: number;
+  limit: number;
+  offset: number;
+}

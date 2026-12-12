@@ -1,7 +1,19 @@
 import { useSession } from "@/features/session/store";
 
 import { createHttp } from "./http";
-import type { Booking, BookingPage, CardDetails, EventDraft, EventItem, SessionPayload } from "./types";
+import type {
+  Booking,
+  BookingPage,
+  CardDetails,
+  EmailPage,
+  EventDraft,
+  EventItem,
+  NotificationItem,
+  NotificationPage,
+  OutboxEmail,
+  OutboxEmailDetail,
+  SessionPayload,
+} from "./types";
 
 /**
  * A fresh key per attempt. If the network drops after the server acted, the
@@ -12,6 +24,8 @@ export function idempotencyKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 const once = (key: string) => ({ "Idempotency-Key": key });
+
+export const NOTIFICATION_PAGE = 20;
 
 const http = createHttp({
   token: () => useSession.getState().liveToken(),
@@ -42,6 +56,18 @@ export const api = {
   syncPayment: (paymentId: number) => http.post<Booking>(`/payments/${paymentId}/sync`),
   myBookings: () => http.get<Booking[]>("/bookings/me"),
   cancel: (bookingId: number) => http.post<Booking>(`/bookings/${bookingId}/cancel`),
+  /** Your notifications, newest first; `before` pages back through older ones. */
+  notifications: (before?: number, limit = NOTIFICATION_PAGE) =>
+    http.get<NotificationPage>("/notifications", new URLSearchParams({ limit: String(limit), ...(before ? { before: String(before) } : {}) })),
+  unreadCount: () => http.get<{ unread: number }>("/notifications/unread-count"),
+  markRead: (id: number) => http.post<NotificationItem>(`/notifications/${id}/read`),
+  markAllRead: () => http.post<{ unread: number }>("/notifications/read-all"),
+
+  /** Admins: the email outbox. */
+  emails: (query: URLSearchParams) => http.get<EmailPage>("/emails", query),
+  email: (id: number) => http.get<OutboxEmailDetail>(`/emails/${id}`),
+  retryEmail: (id: number) => http.post<OutboxEmail>(`/emails/${id}/retry`),
+
   /** Admins: every booking, filtered and paged. */
   bookingOverview: (query: URLSearchParams) => http.get<BookingPage>("/bookings", query),
 };

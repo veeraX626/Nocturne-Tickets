@@ -4,6 +4,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { useSession } from "@/features/session/store";
 import type { Account } from "@/lib/types";
 import { Wordmark } from "@/ui/Mark";
@@ -99,6 +100,7 @@ export function Shell({ account, children }: { account: Account; children: React
                 <span className="block text-xs text-haze">{account.is_admin ? "Box-office team" : "Guest"}</span>
               </span>
             </span>
+            <NotificationBell />
             <button
               type="button"
               onClick={leave}

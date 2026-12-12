@@ -18,3 +18,14 @@ export function toLocalInput(iso: string): string {
 
 /** <input type="datetime-local"> value → ISO instant with the viewer's offset applied. */
 export const fromLocalInput = (value: string) => new Date(value).toISOString();
+
+/** "just now", "5 min ago", "3 h ago", "yesterday", then the date. */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  if (hours < 48) return "yesterday";
+  return formatDay(iso);
+}

@@ -57,6 +57,14 @@ export function resetDb(events: EventItem[] = []) {
 
 const tokenFor = (account: Account) => `token-${account.id}`;
 
+/** An outbox email as the list returns it: without its bodies. */
+function summary(email: State["emails"][number]): OutboxEmail {
+  const copy: Partial<State["emails"][number]> = { ...email };
+  delete copy.text_body;
+  delete copy.html_body;
+  return copy as OutboxEmail;
+}
+
 let noteSerial = 1000;
 /** Give an account a notification, as the real API does when something happens to a booking. */
 export function notify(accountId: number, note: Partial<NotificationItem> & Pick<NotificationItem, "kind" | "title">) {
@@ -129,7 +137,7 @@ export const handlers = [
     const limit = Number(params.get("limit") ?? 25);
     const offset = Number(params.get("offset") ?? 0);
     const matching = db.emails.filter((e) => !status || e.status === status);
-    const items = matching.slice(offset, offset + limit).map(({ text_body: _t, html_body: _h, ...summary }) => summary);
+    const items = matching.slice(offset, offset + limit).map(summary);
     return HttpResponse.json({ items, total: matching.length, limit, offset });
   }),
 
@@ -145,8 +153,7 @@ export const handlers = [
     if (!email) return problem(404, "not-found", "No such email");
     if (email.status !== "failed") return problem(409, "email-not-failed", `Email ${email.id} is ${email.status}; only failed emails can be sent again.`);
     Object.assign(email, { status: "queued", attempts: 0, last_error: null });
-    const { text_body: _t, html_body: _h, ...summary } = email;
-    return HttpResponse.json(summary);
+    return HttpResponse.json(summary(email));
   }),
 
   http.post("/api/auth/login", async ({ request }) => {

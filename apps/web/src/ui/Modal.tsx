@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 
 import { CloseModal } from "./modalContext";
@@ -6,11 +7,14 @@ import { CloseModal } from "./modalContext";
 export function Modal({
   title,
   role = "dialog",
+  wide = false,
   onClose,
   children,
 }: {
   title: string;
   role?: "dialog" | "alertdialog";
+  /** Room for a document, such as an email preview. */
+  wide?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -32,7 +36,7 @@ export function Modal({
       role={role}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="pop-in m-auto w-[min(30rem,calc(100%-2rem))] rounded-3xl border border-seam bg-stalls p-7 text-cream shadow-2xl"
+      className={clsx("pop-in m-auto rounded-3xl border border-seam bg-stalls p-7 text-cream shadow-2xl", wide ? "w-[min(46rem,calc(100%-2rem))]" : "w-[min(30rem,calc(100%-2rem))]")}
     >
       <h2 id={titleId} className="display text-3xl">
         {title}

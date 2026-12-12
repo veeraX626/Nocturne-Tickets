@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Toaster } from "sonner";
 import { Redirect, Route, Switch } from "wouter";
@@ -13,7 +13,12 @@ import { ProblemError } from "@/lib/http";
 import { Shell } from "./Shell";
 
 function makeQueryClient() {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    // Anything you do (book, pay, cancel...) may have produced news: check at once
+    // instead of waiting for the bell's next poll.
+    mutationCache: new MutationCache({
+      onSettled: () => void client.invalidateQueries({ queryKey: ["notifications"] }),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 15_000,
@@ -24,6 +29,7 @@ function makeQueryClient() {
       },
     },
   });
+  return client;
 }
 
 function SignedIn({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {

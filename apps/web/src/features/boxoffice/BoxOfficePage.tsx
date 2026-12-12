@@ -21,10 +21,11 @@ import { tabId } from "@/ui/tabId";
 import { Tabs } from "@/ui/Tabs";
 
 import { BookingsPanel } from "./BookingsPanel";
+import { EmailsPanel } from "./EmailsPanel";
 import { NO_FILTERS, type BookingFilters } from "./bookingFilters";
 import { EventForm } from "./EventForm";
 
-type View = "events" | "bookings";
+type View = "events" | "bookings" | "emails";
 
 type Editor = { kind: "closed" } | { kind: "new" } | { kind: "edit"; event: EventItem };
 
@@ -207,6 +208,7 @@ export function BoxOfficePage() {
           options={[
             { value: "events", label: "Events" },
             { value: "bookings", label: "Bookings" },
+            { value: "emails", label: "Emails" },
           ]}
         />
       </div>
@@ -214,6 +216,8 @@ export function BoxOfficePage() {
       <div id="boxoffice-panel" role="tabpanel" aria-labelledby={tabId("boxoffice", view)} className="mt-6">
         {view === "bookings" ? (
           <BookingsPanel events={events.data ?? []} filters={bookingFilters} onFilters={setBookingFilters} />
+        ) : view === "emails" ? (
+          <EmailsPanel />
         ) : (
           <div className="relative min-w-0 overflow-x-auto rounded-3xl bg-stalls ring-1 ring-seam">
             {events.isPending ? (
