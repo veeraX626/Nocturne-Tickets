@@ -78,3 +78,18 @@ export async function createEvent(app: Express, admin: Session, overrides: Event
     capacity: number;
   };
 }
+
+export const TEST_CARD = { number: "4242 4242 4242 4242", exp_month: 12, exp_year: 2030, cvc: "123", holder: "Mira Kapoor" };
+
+/** Book through the API and pay with the sandbox's always-approved test card. */
+export async function bookAndPay(app: Express, session: Session, eventId: number, tickets: number) {
+  const booked = await request(app).post(`/api/events/${eventId}/book`).set(session.auth).send({ tickets });
+  if (booked.status !== 201) throw new Error(`book failed: ${booked.status} ${JSON.stringify(booked.body)}`);
+  if (!booked.body.payment) return booked.body; // a free event is confirmed straight away
+  const paid = await request(app)
+    .post(`/api/payments/${booked.body.payment.id}/confirm`)
+    .set(session.auth)
+    .send({ card: TEST_CARD });
+  if (paid.status !== 200) throw new Error(`pay failed: ${paid.status} ${JSON.stringify(paid.body)}`);
+  return paid.body;
+}

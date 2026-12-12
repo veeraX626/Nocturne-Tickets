@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { FixedClock } from "../../src/domain/clock.js";
-import { createEvent, registerGuest, signInAdmin, type Session } from "../support/factories.js";
+import { bookAndPay, createEvent, registerGuest, signInAdmin, type Session } from "../support/factories.js";
 import { resetDatabase, startHarness } from "../support/harness.js";
 
 const clock = new FixedClock("2027-01-01T10:00:00Z");
@@ -23,7 +23,7 @@ const seatsLeft = async (id: number) =>
   (await request(app).get(`/api/events/${id}`).set(guest.auth)).body.seats_available as number;
 
 describe("POST /api/events/:id/book", () => {
-  it("books tickets, takes the seats and stores the booking record", async () => {
+  it("holds the seats for a priced event while the guest pays, and stores the booking record", async () => {
     const event = await createEvent(app, admin, { price: 1250.5, seats_available: 10, starts_at: "2027-02-01T14:00:00Z" });
     const response = await request(app).post(`/api/events/${event.id}/book`).set(guest.auth).send({ tickets: 3 });
 
@@ -32,8 +32,9 @@ describe("POST /api/events/:id/book", () => {
       tickets: 3,
       unit_price: 1250.5,
       total_price: 3751.5,
-      status: "confirmed",
+      status: "pending",
       booked_at: "2027-01-01T10:00:00.000Z",
+      hold_expires_at: "2027-01-01T10:10:00.000Z",
       cancelled_at: null,
       cancellable: true,
       event: { id: event.id, code: event.code, starts_at: "2027-02-01T14:00:00.000Z", withdrawn: false },
@@ -42,7 +43,14 @@ describe("POST /api/events/:id/book", () => {
     expect(await seatsLeft(event.id)).toBe(7);
 
     const { rows } = await harness.pool.query("SELECT user_id, event_id, tickets, total_price_paise, status FROM bookings");
-    expect(rows).toEqual([{ user_id: guest.user.id, event_id: event.id, tickets: 3, total_price_paise: 375150, status: "confirmed" }]);
+    expect(rows).toEqual([{ user_id: guest.user.id, event_id: event.id, tickets: 3, total_price_paise: 375150, status: "pending" }]);
+  });
+
+  it("confirms a free event straight away, with nothing to pay", async () => {
+    const event = await createEvent(app, admin, { price: 0, seats_available: 10 });
+    const response = await request(app).post(`/api/events/${event.id}/book`).set(guest.auth).send({ tickets: 2 });
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ status: "confirmed", total_price: 0, hold_expires_at: null, payment: null });
   });
 
   it("keeps the price paid even if the event's price changes later", async () => {
@@ -236,7 +244,7 @@ describe("POST /api/bookings/:id/cancel", () => {
 
   it("cannot cancel once the event has started", async () => {
     const event = await createEvent(app, admin, { starts_at: "2027-01-02T10:00:00Z" });
-    const booking = (await request(app).post(`/api/events/${event.id}/book`).set(guest.auth).send({ tickets: 1 })).body;
+    const booking = await bookAndPay(app, guest, event.id, 1);
     clock.set("2027-01-02T10:00:00Z");
     const response = await request(app).post(`/api/bookings/${booking.id}/cancel`).set(guest.auth);
     expect(response.status).toBe(409);
@@ -253,7 +261,7 @@ describe("POST /api/bookings/:id/cancel", () => {
 describe("withdrawing an event", () => {
   it("cancels its bookings, and guests still see what happened", async () => {
     const event = await createEvent(app, admin);
-    await request(app).post(`/api/events/${event.id}/book`).set(guest.auth).send({ tickets: 2 });
+    await bookAndPay(app, guest, event.id, 2);
     await request(app).delete(`/api/events/${event.id}`).set(admin.auth);
     const mine = (await request(app).get("/api/bookings/me").set(guest.auth)).body;
     expect(mine[0]).toMatchObject({ status: "cancelled", cancellable: false, event: { withdrawn: true } });
@@ -273,7 +281,7 @@ describe("under concurrency", () => {
     expect(statuses.filter((s) => s === 201)).toHaveLength(10);
     expect(statuses.filter((s) => s === 409)).toHaveLength(90);
     expect(await seatsLeft(event.id)).toBe(0);
-    const { rows } = await harness.pool.query("SELECT COALESCE(SUM(tickets), 0) AS sold FROM bookings WHERE status = 'confirmed'");
+    const { rows } = await harness.pool.query("SELECT COALESCE(SUM(tickets), 0) AS sold FROM bookings WHERE status IN ('pending', 'confirmed')");
     expect(rows[0].sold).toBe(10);
   }, 60_000);
 
