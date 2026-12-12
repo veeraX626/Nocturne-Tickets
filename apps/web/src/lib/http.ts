@@ -64,9 +64,9 @@ async function toProblem(response: Response): Promise<ProblemError> {
 export type Http = ReturnType<typeof createHttp>;
 
 export function createHttp(source: TokenSource, base = "/api") {
-  async function send<T>(method: string, path: string, body?: unknown, query?: URLSearchParams) {
+  async function send<T>(method: string, path: string, body?: unknown, query?: URLSearchParams, extra: Record<string, string> = {}) {
     const token = source.token();
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { Accept: "application/json", ...extra };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const search = query && query.size > 0 ? `?${query.toString()}` : "";
@@ -93,7 +93,7 @@ export function createHttp(source: TokenSource, base = "/api") {
 
   return {
     get: <T>(path: string, query?: URLSearchParams) => send<T>("GET", path, undefined, query),
-    post: <T>(path: string, body?: unknown) => send<T>("POST", path, body),
+    post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => send<T>("POST", path, body, undefined, headers),
     put: <T>(path: string, body: unknown) => send<T>("PUT", path, body),
     del: <T = void>(path: string) => send<T>("DELETE", path),
   };

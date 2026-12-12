@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 
-import { api } from "@/lib/api";
+import { api, idempotencyKey } from "@/lib/api";
+import { cardLabel } from "@/lib/cards";
 import { LINES } from "@/lib/categories";
 import { formatWhen } from "@/lib/dates";
 import { formatRupees, totalFor } from "@/lib/money";
@@ -17,6 +18,7 @@ import { CoverImage } from "@/ui/CoverImage";
 import { Perforation } from "@/ui/Perforation";
 import { Stepper } from "@/ui/Stepper";
 
+import { PaymentStep } from "./PaymentStep";
 import { clampTickets, MAX_PER_BOOKING } from "./rules";
 
 const plural = (n: number) => `${n} ${n === 1 ? "ticket" : "tickets"}`;
@@ -34,6 +36,9 @@ function IssuedTicket({ event, booking }: { event: EventItem; booking: Booking }
           <span>{plural(booking.tickets)}</span>
           <span className="tabular font-semibold">{formatRupees(booking.total_price)}</span>
         </div>
+        {booking.payment?.status === "succeeded" && (
+          <p className="mt-1 text-right text-xs text-velvet/70">Paid with {cardLabel(booking.payment)}</p>
+        )}
       </div>
       <Perforation behind="var(--color-stalls)" />
       <div className="px-6 pt-5 pb-6 text-center">
@@ -54,13 +59,14 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
   const titleId = useId();
   const queryClient = useQueryClient();
   const [count, setCount] = useState("1");
+  const [paid, setPaid] = useState<Booking | null>(null);
 
   const ceiling = Math.max(1, Math.min(event.seats_available, MAX_PER_BOOKING));
   const tickets = clampTickets(Number(count) || 1, event.seats_available);
   const total = totalFor(event.price, tickets);
 
   const book = useMutation({
-    mutationFn: () => api.book(event.id, tickets),
+    mutationFn: () => api.book(event.id, tickets, idempotencyKey()),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["programme"] });
       void queryClient.invalidateQueries({ queryKey: ["bookings"] });
@@ -112,12 +118,22 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
           </p>
         </header>
 
-        {book.isSuccess ? (
+        {book.isSuccess && book.data.status === "pending" && !paid ? (
           <div className="flex flex-1 flex-col px-6 pt-2 pb-8">
-            <h3 className="display text-3xl">{plural(book.data.tickets)} booked</h3>
+            <PaymentStep
+              booking={book.data}
+              onPaid={(booking) => {
+                setPaid(booking);
+                void queryClient.invalidateQueries({ queryKey: ["bookings"] });
+              }}
+            />
+          </div>
+        ) : book.isSuccess ? (
+          <div className="flex flex-1 flex-col px-6 pt-2 pb-8">
+            <h3 className="display text-3xl">{plural((paid ?? book.data).tickets)} booked</h3>
             <p className="mt-2 text-haze">Show this reference at the door. It's also in My tickets.</p>
             <div className="mt-6 [perspective:800px]">
-              <IssuedTicket event={event} booking={book.data} />
+              <IssuedTicket event={event} booking={paid ?? book.data} />
             </div>
             <div className="mt-auto flex flex-col gap-3 pt-8">
               <Link href="/tickets" className={clsx(buttonBase, buttonStyles.primary)}>
@@ -176,7 +192,11 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
               <Button type="submit" busy={book.isPending} className="min-h-14 w-full text-lg">
                 {total === 0 ? `Book ${plural(tickets)} for free` : `Book ${plural(tickets)} for ${formatRupees(total)}`}
               </Button>
-              <p className="mt-3 text-center text-sm text-haze">You can cancel until the event starts.</p>
+              <p className="mt-3 text-center text-sm text-haze">
+                {total === 0
+                  ? "You can cancel until the event starts."
+                  : "Your seats are held while you pay. Cancel before the event for a full refund."}
+              </p>
             </div>
           </form>
         )}

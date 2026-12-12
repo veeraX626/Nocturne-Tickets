@@ -42,14 +42,49 @@ export interface EventDraft {
   seats_available: number;
 }
 
+/**
+ * pending: seats held while the guest pays (until hold_expires_at).
+ * expired: the hold ran out unpaid and the seats went back on sale.
+ */
+export type BookingStatus = "pending" | "confirmed" | "cancelled" | "expired";
+
+export type PaymentStatus = "requires_payment" | "requires_action" | "succeeded" | "refund_pending" | "refunded" | "canceled";
+
+export interface Payment {
+  id: number;
+  status: PaymentStatus;
+  gateway: "sandbox" | "stripe";
+  gateway_ref: string | null;
+  amount: number;
+  currency: string;
+  /** Stripe's hosted checkout page, when the API pays through Stripe. */
+  checkout_url: string | null;
+  card_brand: string | null;
+  card_last4: string | null;
+  failure_message: string | null;
+  refunded_amount: number;
+  /** Set when the bank wants a one-time password before it approves. */
+  next_action: { type: "otp"; message: string } | null;
+}
+
+/** A card as typed into the checkout form. It goes straight to the API and is never stored here. */
+export interface CardDetails {
+  number: string;
+  exp_month: number;
+  exp_year: number;
+  cvc: string;
+  holder: string;
+}
+
 export interface Booking {
   id: number;
   reference: string;
   tickets: number;
   unit_price: number;
   total_price: number;
-  status: "confirmed" | "cancelled";
+  status: BookingStatus;
   booked_at: string;
+  hold_expires_at: string | null;
   cancelled_at: string | null;
   cancellable: boolean;
   event: {
@@ -61,6 +96,7 @@ export interface Booking {
     starts_at: string;
     withdrawn: boolean;
   };
+  payment: Payment | null;
 }
 
 /** Who made a booking, as the box office sees it. */

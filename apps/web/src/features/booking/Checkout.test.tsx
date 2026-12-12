@@ -26,7 +26,7 @@ describe("checkout", () => {
     await user.click(within(sheet).getByRole("button", { name: "Book 2 tickets for ₹2,500" }));
 
     expect(await within(sheet).findByRole("heading", { name: "Pay ₹2,500" })).toBeInTheDocument();
-    expect(within(sheet).getByText(/seats held for (10:00|9:5\d)/i)).toBeInTheDocument();
+    expect(within(sheet).getByRole("timer")).toHaveTextContent(/seats held for (10:00|9:5\d)/i);
     expect(db.events[0]?.seats_available).toBe(8);
   });
 
@@ -153,7 +153,7 @@ describe("payments on My tickets", () => {
   it("checks a Stripe payment when the guest comes back from Stripe", async () => {
     resetDb([anEvent({ name: "Ragas After Midnight", price: 1250 })]);
     db.gateway = "stripe";
-    const { user } = renderApp("/", GUEST);
+    const { user, unmount } = renderApp("/", GUEST);
     await user.click(await screen.findByRole("button", { name: "Book Ragas After Midnight" }));
     const sheet = await screen.findByRole("dialog");
     await user.click(within(sheet).getByRole("button", { name: "Book 1 ticket for ₹1,250" }));
@@ -161,7 +161,7 @@ describe("payments on My tickets", () => {
     const paymentId = db.bookings[0]!.payment!.id;
     db.paidOnStripe.push(paymentId);
 
-    window.history.replaceState(null, "", `/tickets?payment=${paymentId}&session_id=cs_test_1`);
+    unmount(); // the guest leaves for Stripe's page
     renderApp(`/tickets?payment=${paymentId}&session_id=cs_test_1`, GUEST);
     expect(await screen.findByText(/payment received/i)).toBeInTheDocument();
     await waitFor(() => expect(window.location.search).toBe(""));

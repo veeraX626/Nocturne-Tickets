@@ -17,6 +17,13 @@ import { ErrorPanel, LoadingRows } from "@/ui/States";
 
 import type { BookingFilters } from "./bookingFilters";
 
+const STATUS_LABEL = {
+  pending: "Awaiting payment",
+  confirmed: "Confirmed",
+  cancelled: "Cancelled",
+  expired: "Expired",
+} as const;
+
 const PAGE_SIZE = 25;
 
 function toQuery(filters: BookingFilters, offset: number) {
@@ -109,8 +116,10 @@ export function BookingsPanel({
             }
           >
             <option value="">All</option>
+            <option value="pending">Awaiting payment</option>
             <option value="confirmed">Confirmed</option>
             <option value="cancelled">Cancelled</option>
+            <option value="expired">Expired</option>
           </select>
         </div>
         <div>
@@ -192,7 +201,7 @@ export function BookingsPanel({
               </thead>
               <tbody>
                 {bookings.data.items.map((booking) => {
-                  const cancelled = booking.status === "cancelled";
+                  const cancelled = booking.status === "cancelled" || booking.status === "expired";
                   return (
                     <tr
                       key={booking.id}
@@ -232,10 +241,12 @@ export function BookingsPanel({
                             "rounded-full px-3 py-1 text-sm font-semibold",
                             cancelled
                               ? "bg-box text-haze"
-                              : "bg-[#1f7a4d] text-cream",
+                              : booking.status === "pending"
+                                ? "bg-footlight text-[#24130A]"
+                                : "bg-[#1f7a4d] text-cream",
                           )}
                         >
-                          {cancelled ? "Cancelled" : "Confirmed"}
+                          {STATUS_LABEL[booking.status]}
                         </span>
                       </td>
                     </tr>

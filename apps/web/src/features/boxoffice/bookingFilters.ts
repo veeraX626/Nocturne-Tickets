@@ -1,7 +1,7 @@
 /** What the box office has narrowed its booking list down to. */
 export interface BookingFilters {
   q: string;
-  status: "" | "confirmed" | "cancelled";
+  status: "" | "pending" | "confirmed" | "cancelled" | "expired";
   eventId: string;
 }
 
