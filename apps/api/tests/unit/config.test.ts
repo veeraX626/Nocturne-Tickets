@@ -55,6 +55,30 @@ describe("configuration", () => {
   });
 });
 
+describe("email configuration", () => {
+  const base = { DATABASE_URL: "postgres://u:p@localhost:5432/db", JWT_SECRET: "a-development-secret-long-enough" };
+
+  it("writes emails to files by default, from a Nocturne address", () => {
+    const config = loadConfig(base);
+    expect(config.email).toMatchObject({ transport: "file", outboxDir: "outbox", from: "Nocturne <tickets@nocturne.local>", dispatchSeconds: 5, maxAttempts: 6 });
+  });
+
+  it("needs an SMTP URL to send over SMTP", () => {
+    expect(() => loadConfig({ ...base, EMAIL_TRANSPORT: "smtp" })).toThrow(/SMTP_URL/);
+    expect(loadConfig({ ...base, EMAIL_TRANSPORT: "smtp", SMTP_URL: "smtp://mailpit:1025" }).email.smtpUrl).toBe("smtp://mailpit:1025");
+    expect(() => loadConfig({ ...base, EMAIL_TRANSPORT: "smtp", SMTP_URL: "http://example.com" })).toThrow(/SMTP_URL/);
+  });
+
+  it("refuses a sender address that is not an email address", () => {
+    expect(() => loadConfig({ ...base, EMAIL_FROM: "Nocturne" })).toThrow(/EMAIL_FROM/);
+    expect(loadConfig({ ...base, EMAIL_FROM: "box-office@nocturne.app" }).email.from).toBe("box-office@nocturne.app");
+  });
+
+  it("refuses a time zone that does not exist", () => {
+    expect(() => loadConfig({ ...base, DISPLAY_TIME_ZONE: "Mars/Olympus" })).toThrow(/DISPLAY_TIME_ZONE/);
+  });
+});
+
 describe("parseDuration", () => {
   it.each([
     ["3600", 3600],
