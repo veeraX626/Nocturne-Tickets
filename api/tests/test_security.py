@@ -35,7 +35,9 @@ class TestLoginThrottle:
         assert response.json()["type"] == "urn:nocturne:problem:too-many-attempts"
         assert int(response.headers["Retry-After"]) > 0
 
-    def test_counts_attempts_per_account_whatever_the_case_of_the_email(self, strict_client) -> None:
+    def test_counts_attempts_per_account_whatever_the_case_of_the_email(
+        self, strict_client
+    ) -> None:
         for _ in range(3):
             login(strict_client, "ISHAAN@example.com", "wrong-password")
 

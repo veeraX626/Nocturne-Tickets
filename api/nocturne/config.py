@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_ONLY_SECRET = "nocturne-development-secret-do-not-deploy"
@@ -37,6 +37,22 @@ class Settings(BaseSettings):
     admin_name: str = "House Manager"
 
     seed_demo: bool = False
+
+    # Failed sign-ins allowed per account and client within the window.
+    login_attempts: int = Field(default=10, ge=1)
+    login_window_seconds: int = Field(default=900, gt=0)
+
+    @model_validator(mode="after")
+    def _refuse_the_development_key_outside_local_sqlite(self) -> Settings:
+        if (
+            self.jwt_secret.get_secret_value() == DEV_ONLY_SECRET
+            and not self.database_url.startswith("sqlite")
+        ):
+            raise ValueError(
+                "Set NOCTURNE_JWT_SECRET: the development signing key is only allowed with a "
+                "local SQLite database: anyone who reads this repository could forge tokens."
+            )
+        return self
 
     @cached_property
     def allowed_origins(self) -> list[str]:

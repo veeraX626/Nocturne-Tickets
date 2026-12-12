@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from nocturne.accounts.models import Account
 from nocturne.accounts.passwords import PasswordHasher
+from nocturne.accounts.throttle import LoginThrottle
 from nocturne.accounts.tokens import TokenIssuer
 from nocturne.config import Settings
 from nocturne.db import session_scope
@@ -34,6 +35,11 @@ def get_hasher(settings: Annotated[Settings, Depends(get_settings)]) -> Password
 
 def get_token_issuer(settings: Annotated[Settings, Depends(get_settings)]) -> TokenIssuer:
     return TokenIssuer(settings.jwt_secret.get_secret_value(), settings.token_ttl_minutes)
+
+
+def get_login_throttle(request: Request) -> LoginThrottle:
+    throttle: LoginThrottle = request.app.state.login_throttle
+    return throttle
 
 
 def current_account(

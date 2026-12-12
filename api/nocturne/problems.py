@@ -28,6 +28,7 @@ class Problem(Exception):  # noqa: N818 - "problem" is the RFC 9457 term
         super().__init__(detail)
         self.detail = detail
         self.extensions = extensions
+        self.headers: dict[str, str] = {}
 
 
 class NotFound(Problem):
@@ -50,6 +51,14 @@ class Conflict(Problem):
 
 class InvalidRequest(Problem):
     status, slug = 422, "invalid-request"
+
+
+class TooManyAttempts(Problem):
+    status, slug = 429, "too-many-attempts"
+
+    def __init__(self, detail: str, retry_after: int) -> None:
+        super().__init__(detail, retry_after=retry_after)
+        self.headers = {"Retry-After": str(retry_after)}
 
 
 def problem_response(
@@ -84,8 +93,10 @@ def _field_path(location: tuple[Any, ...]) -> str:
 def install_problem_handlers(app: FastAPI) -> None:
     @app.exception_handler(Problem)
     async def _domain_problem(_request: Request, exc: Problem) -> JSONResponse:
-        headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
-        return problem_response(exc.status, exc.slug, exc.detail, headers, **exc.extensions)
+        headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else {}
+        return problem_response(
+            exc.status, exc.slug, exc.detail, {**headers, **exc.headers}, **exc.extensions
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:

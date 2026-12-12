@@ -12,6 +12,7 @@ from sqlalchemy import text
 from nocturne.accounts.passwords import PasswordHasher
 from nocturne.accounts.router import router as accounts_router
 from nocturne.accounts.service import AccountService
+from nocturne.accounts.throttle import LoginThrottle
 from nocturne.catalogue.router import router as catalogue_router
 from nocturne.config import Settings
 from nocturne.db import build_engine, build_session_factory
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = build_session_factory(engine)
+    app.state.login_throttle = LoginThrottle(settings.login_attempts, settings.login_window_seconds)
 
     app.add_middleware(
         CORSMiddleware,
