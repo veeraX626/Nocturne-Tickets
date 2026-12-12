@@ -16,6 +16,7 @@ from nocturne.catalogue.router import router as catalogue_router
 from nocturne.config import Settings
 from nocturne.db import build_engine, build_session_factory
 from nocturne.problems import install_problem_handlers
+from nocturne.reservations.router import router as reservations_router
 from nocturne.schema import prepare_schema
 
 SECURITY_HEADERS = {
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_problem_handlers(app)
     app.include_router(accounts_router)
     app.include_router(catalogue_router)
+    app.include_router(reservations_router)
 
     @app.get("/api/health", tags=["service"])
     def health() -> dict[str, str]:

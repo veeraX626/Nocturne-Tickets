@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy import Select, select
@@ -28,9 +28,15 @@ def live_events() -> Select[Event]:
     return select(Event).where(Event.withdrawn_at.is_(None))
 
 
+WithdrawalListener = Callable[[Session, Event], None]
+
+
 class CatalogueService:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, on_withdraw: Sequence[WithdrawalListener] = ()) -> None:
         self._session = session
+        # Other modules (bookings) react to a withdrawal inside the same
+        # transaction, without the catalogue having to know about them.
+        self._on_withdraw = on_withdraw
 
     # -- reading --------------------------------------------------------------
 
@@ -80,6 +86,8 @@ class CatalogueService:
     def withdraw(self, event_id: int) -> Event:
         event = self.get(event_id)
         event.withdrawn_at = datetime.now(UTC)
+        for listener in self._on_withdraw:
+            listener(self._session, event)
         self._session.commit()
         return event
 

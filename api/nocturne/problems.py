@@ -90,7 +90,10 @@ def install_problem_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
         errors = [
-            {"field": _field_path(tuple(err.get("loc", ()))), "message": err.get("msg", "")}
+            {
+                "field": _field_path(tuple(err.get("loc", ()))),
+                "message": str(err.get("msg", "")).removeprefix("Value error, "),
+            }
             for err in exc.errors()
         ]
         first = errors[0] if errors else {"field": "", "message": "Invalid request"}

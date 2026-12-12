@@ -46,4 +46,7 @@ def replace_details(event_id: int, draft: EventDraft, db: DbSession, _admin: Adm
 
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
 def withdraw(event_id: int, db: DbSession, _admin: Admin) -> None:
-    CatalogueService(db).withdraw(event_id)
+    # Imported here: reservations depends on the catalogue, not the other way round.
+    from nocturne.reservations.service import void_bookings
+
+    CatalogueService(db, on_withdraw=[void_bookings]).withdraw(event_id)
