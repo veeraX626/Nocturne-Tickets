@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { eventNamed, freshEmail, registerGuest } from "./support";
+import { eventNamed, freshEmail, payWithTestCard, registerGuest } from "./support";
 
 test("a guest joins, books two seats, finds the ticket and cancels it @phone", async ({ page, request }) => {
   await page.goto("/join");
@@ -20,6 +20,10 @@ test("a guest joins, books two seats, finds the ticket and cancels it @phone", a
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "More tickets" }).click();
   await sheet.getByRole("button", { name: /^Book 2 tickets for ₹/ }).click();
+  // The seats are held as soon as the guest reaches the pay step.
+  await expect(sheet.getByRole("timer")).toBeVisible();
+  expect((await eventNamed(request, name)).seats_available).toBe(before - 2);
+  await payWithTestCard(page);
 
   const reference = (await sheet.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/).textContent())!;
   expect((await eventNamed(request, name)).seats_available).toBe(before - 2);
@@ -28,10 +32,12 @@ test("a guest joins, books two seats, finds the ticket and cancels it @phone", a
   const pass = page.getByRole("article", { name: new RegExp(reference) });
   await expect(pass).toContainText("2 tickets");
   await expect(pass).toContainText(name);
+  await expect(pass).toContainText("Paid with Visa •••• 4242");
 
   await pass.getByRole("button", { name: "Cancel booking" }).click();
   await pass.getByRole("button", { name: "Yes, cancel 2 tickets" }).click();
   await expect(pass.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(pass).toContainText(/Refunded ₹[\d,]+ to Visa •••• 4242/);
   expect((await eventNamed(request, name)).seats_available).toBe(before);
 
   await page.getByRole("tab", { name: "Cancelled 1" }).click();

@@ -15,11 +15,15 @@
     "test": "npm run test:api && npm run test:web",
     "test:api": "npm run test --workspace apps/api",
     "test:web": "npm run test --workspace apps/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e",
     "lint": "npm run lint --workspaces --if-present",
     "build": "npm run build --workspaces --if-present"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
   }
 }

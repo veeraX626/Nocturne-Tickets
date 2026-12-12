@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { admin, eventNamed, registerGuest, signInThroughTheForm } from "./support";
+import { admin, eventNamed, payFor, registerGuest, signInThroughTheForm } from "./support";
 
 test("the box office schedules an event, opens seats, sees who booked and deletes it", async ({ page, request }) => {
   const name = `Lantern Walk ${Date.now()}`;
@@ -32,7 +32,10 @@ test("the box office schedules an event, opens seats, sees who booked and delete
   const guest = await registerGuest(request, "Kabir Menon");
   const booked = await request.post(`/api/events/${event.id}/book`, { headers: guest, data: { tickets: 3 } });
   expect(booked.status()).toBe(201);
-  const { reference } = (await booked.json()) as { reference: string };
+  const held = (await booked.json()) as { reference: string; status: string; payment: { id: number } | null };
+  expect(held.status).toBe("pending");
+  await payFor(request, guest, held);
+  const { reference } = held;
 
   await row.getByRole("button", { name: `Bookings for ${name}` }).click();
   const bookingRow = page.getByRole("row", { name: new RegExp(reference) });

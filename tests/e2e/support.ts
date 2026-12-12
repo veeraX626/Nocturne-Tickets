@@ -42,6 +42,24 @@ export async function eventNamed(request: APIRequestContext, name: string): Prom
   return event;
 }
 
+/** The sandbox card that always approves. */
+export const APPROVED_CARD = { number: "4242424242424242", exp_month: 12, exp_year: 2034, cvc: "123", holder: "E2E Guest" };
+
+/** Pay for a held booking through the API, as the checkout form would. */
+export async function payFor(request: APIRequestContext, headers: Record<string, string>, booking: { payment: { id: number } | null }) {
+  if (!booking.payment) return;
+  const paid = await request.post(`/api/payments/${booking.payment.id}/confirm`, { headers, data: { card: APPROVED_CARD } });
+  expect(paid.status(), await paid.text()).toBe(200);
+}
+
+/** In the open booking sheet: fill the sandbox test card and pay. */
+export async function payWithTestCard(page: Page) {
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("timer")).toContainText(/seats held for/i);
+  await sheet.getByRole("button", { name: "Use the test card" }).click();
+  await sheet.getByRole("button", { name: /^Pay ₹/ }).click();
+}
+
 export async function signInThroughTheForm(page: Page, email: string, password: string) {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
