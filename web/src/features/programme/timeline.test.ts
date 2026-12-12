@@ -10,7 +10,7 @@ const now = new Date("2027-01-10T03:30:00Z");
 
 describe("groupByDay", () => {
   it("puts events on the local calendar day they start, soonest first", () => {
-    const late = anEvent({ name: "Late show", starts_at: "2027-01-10T18:00:00Z" }); // 11 Jan 23:30 IST
+    const late = anEvent({ name: "Late show", starts_at: "2027-01-10T19:00:00Z" }); // 11 Jan 00:30 IST
     const evening = anEvent({ name: "Evening", starts_at: "2027-01-10T14:00:00Z" }); // 10 Jan 19:30 IST
     const morning = anEvent({ name: "Morning", starts_at: "2027-01-10T04:30:00Z" }); // 10 Jan 10:00 IST
 
