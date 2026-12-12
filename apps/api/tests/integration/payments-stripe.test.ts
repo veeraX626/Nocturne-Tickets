@@ -115,7 +115,7 @@ describe("paying through Stripe Checkout", () => {
     clock.advance(11 * 60_000);
     await harness.container.sweeper.sweep();
     const delivery = stripe.delivery("checkout.session.completed", stripe.pay(booking.payment.gateway_ref));
-    await deliver(delivery.payload, delivery.signature);
+    expect((await deliver(delivery.payload, delivery.signature)).status).toBe(200);
     expect(await show(booking.id)).toMatchObject({ status: "confirmed", payment: { status: "succeeded" } });
     expect(await seatsLeft(event.id)).toBe(8);
   });

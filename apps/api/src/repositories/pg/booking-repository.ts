@@ -146,7 +146,9 @@ export class PgBookingRepository implements BookingRepository {
   }
 
   async markConfirmed(id: number, at: Date): Promise<void> {
-    await this.db.query("UPDATE bookings SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL WHERE id = $1", [id, at]);
+    await this.db.query(`UPDATE bookings
+          SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL, expired_at = NULL
+        WHERE id = $1`, [id, at]);
   }
 
   async markExpired(id: number, at: Date): Promise<void> {

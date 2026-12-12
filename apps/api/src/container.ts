@@ -3,6 +3,7 @@
  * together. Everything else depends on interfaces handed to it from here.
  */
 import type pg from "pg";
+import Stripe from "stripe";
 
 import type { Config } from "./config/env.js";
 import { createPool } from "./db/pool.js";
@@ -19,6 +20,7 @@ import { HoldSweeper } from "./services/hold-sweeper.js";
 import { PaymentService } from "./services/payment-service.js";
 import type { PaymentGateway } from "./payments/gateway.js";
 import { SandboxGateway } from "./payments/sandbox-gateway.js";
+import { StripeGateway } from "./payments/stripe-gateway.js";
 
 export interface Container {
   config: Config;
@@ -41,8 +43,12 @@ export interface Overrides {
   gateway?: PaymentGateway;
 }
 
-function chooseGateway(_config: Config): PaymentGateway {
-  // The Stripe adapter is added beside the sandbox in its own change.
+/** PAYMENT_GATEWAY picks the adapter; config validation guarantees Stripe's keys are present. */
+function chooseGateway(config: Config): PaymentGateway {
+  const { gateway, stripeSecretKey, stripeWebhookSecret, publicWebUrl } = config.payments;
+  if (gateway === "stripe") {
+    return new StripeGateway({ webhookSecret: stripeWebhookSecret!, publicWebUrl }, new Stripe(stripeSecretKey!));
+  }
   return new SandboxGateway();
 }
 
