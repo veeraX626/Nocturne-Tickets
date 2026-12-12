@@ -1,0 +1,19 @@
+{
+  "name": "nocturne",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Nocturne: book seats for tonight's programme. Express + PostgreSQL API, React + Tailwind SPA.",
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace apps/web",
+    "test:web": "npm run test --workspace apps/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

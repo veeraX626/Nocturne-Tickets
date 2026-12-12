@@ -66,14 +66,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: web
+        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - name: Audit runtime dependencies for known vulnerabilities
         run: npm audit --omit=dev --audit-level=high
@@ -87,8 +87,8 @@ jobs:
         with:
           name: web-test-report
           path: |
-            web/vitest-report.xml
-            web/coverage/
+            apps/web/vitest-report.xml
+            apps/web/coverage/
 
   e2e:
     name: end-to-end (Playwright, real API)
@@ -106,14 +106,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
-        working-directory: web
+        working-directory: apps/web
       - run: npx playwright install --with-deps chromium
-        working-directory: web
+        working-directory: apps/web
       - name: Journeys against FastAPI + SQLite
         run: npm run e2e
-        working-directory: web
+        working-directory: apps/web
         env:
           E2E_PYTHON: python
       - uses: actions/upload-artifact@v4
@@ -121,8 +121,8 @@ jobs:
         with:
           name: e2e-report
           path: |
-            web/playwright-report/
-            web/test-results/
+            apps/web/playwright-report/
+            apps/web/test-results/
 
   stack:
     name: compose smoke test
