@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from itertools import count
 from typing import Any
 
@@ -39,3 +40,53 @@ def sign_in_as_admin(client: TestClient) -> Headers:
 
 def problem_detail(response: Any) -> str:
     return str(response.json()["detail"])
+
+
+def in_days(days: float, *, hour: int = 19, minute: int = 30) -> datetime:
+    """An aware UTC instant ``days`` from now, pinned to a time of day for readability."""
+    moment = datetime.now(UTC) + timedelta(days=days)
+    if abs(days) >= 1:
+        moment = moment.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return moment
+
+
+def event_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "code": f"NCT-{next(_serial):03d}",
+        "name": "Ragas After Midnight",
+        "venue": "Tata Theatre, NCPA, Mumbai",
+        "category": "concert",
+        "starts_at": in_days(10).isoformat(),
+        "price": 1250.0,
+        "seats_available": 120,
+        "description": "A late-night Hindustani classical set under low light.",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def create_event(client: TestClient, admin: Headers, **overrides: Any) -> dict[str, Any]:
+    response = client.post("/api/events", json=event_payload(**overrides), headers=admin)
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+def plant_event(app: Any, **overrides: Any) -> int:
+    """Insert an event straight into the database, skipping API rules.
+
+    The API refuses to schedule events in the past, but tests still need
+    events that have already started; this is how they get them.
+    """
+    from decimal import Decimal
+
+    from nocturne.catalogue.models import Event
+
+    fields = event_payload(**overrides)
+    fields["starts_at"] = datetime.fromisoformat(fields["starts_at"])
+    fields["price"] = Decimal(str(fields["price"]))
+    fields.setdefault("capacity", fields["seats_available"])
+    with app.state.session_factory() as session:
+        event = Event(**fields)
+        session.add(event)
+        session.commit()
+        return int(event.id)
