@@ -8,10 +8,6 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
-def _lower(value: str) -> str:
-    return value.strip().lower()
-
-
 class Registration(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 

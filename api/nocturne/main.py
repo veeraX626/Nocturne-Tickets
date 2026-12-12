@@ -18,6 +18,7 @@ from nocturne.db import build_engine, build_session_factory
 from nocturne.problems import install_problem_handlers
 from nocturne.reservations.router import router as reservations_router
 from nocturne.schema import prepare_schema
+from nocturne.seeding import seed_demo_programme
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -78,11 +79,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _open_house(app: FastAPI, settings: Settings) -> None:
-    """Start-up chores that need the schema in place: the house admin account."""
-    if settings.admin_email and settings.admin_password:
-        with app.state.session_factory() as session:
+    """Start-up chores that need the schema in place: house admin and demo programme."""
+    with app.state.session_factory() as session:
+        if settings.admin_email and settings.admin_password:
             AccountService(session, PasswordHasher(settings.bcrypt_rounds)).ensure_house_account(
                 settings.admin_email,
                 settings.admin_password.get_secret_value(),
                 settings.admin_name,
             )
+        if settings.seed_demo:
+            seed_demo_programme(session)

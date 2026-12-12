@@ -25,9 +25,6 @@ dev = [
   "mypy>=1.11",
 ]
 
-[project.scripts]
-nocturne-admin = "nocturne.cli:main"
-
 [build-system]
 requires = ["setuptools>=70"]
 build-backend = "setuptools.build_meta"
