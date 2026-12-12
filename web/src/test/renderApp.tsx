@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 
 import { App } from "@/app/App";
@@ -19,5 +20,13 @@ export function renderApp(path = "/", as?: Account) {
     useSession.getState().signOut();
   }
   const user = userEvent.setup();
-  return { user, ...render(<App />) };
+  // StrictMode as in main.tsx: effects run twice, which catches unsafe cleanups.
+  return {
+    user,
+    ...render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  };
 }
