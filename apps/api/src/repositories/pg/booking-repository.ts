@@ -9,6 +9,7 @@ import type {
 } from "../../domain/booking.js";
 import type { BookingRepository } from "../ports.js";
 import { likePattern, toEvent, type EventRow } from "./event-repository.js";
+import { PAYMENT_DATES, toPayment, type PaymentRow } from "./payment-repository.js";
 
 interface BookingRow {
   id: number;
@@ -20,7 +21,10 @@ interface BookingRow {
   total_price_paise: number;
   status: BookingStatus;
   booked_at: Date;
+  hold_expires_at: Date | null;
+  confirmed_at: Date | null;
   cancelled_at: Date | null;
+  expired_at: Date | null;
 }
 
 const toBooking = (row: BookingRow): Booking => ({
@@ -33,16 +37,24 @@ const toBooking = (row: BookingRow): Booking => ({
   totalPricePaise: row.total_price_paise,
   status: row.status,
   bookedAt: row.booked_at,
+  holdExpiresAt: row.hold_expires_at,
+  confirmedAt: row.confirmed_at,
   cancelledAt: row.cancelled_at,
+  expiredAt: row.expired_at,
 });
 
-// Bookings and their event come back as two JSON objects from one query.
-const WITH_EVENT = `SELECT row_to_json(b) AS booking, row_to_json(e) AS event
-                      FROM bookings b JOIN events e ON e.id = b.event_id`;
+const BOOKING_DATES = ["booked_at", "hold_expires_at", "confirmed_at", "cancelled_at", "expired_at"];
+
+// A booking, its event and its payment come back as JSON objects from one query.
+const WITH_EVENT = `SELECT row_to_json(b) AS booking, row_to_json(e) AS event, row_to_json(p) AS payment
+                      FROM bookings b
+                      JOIN events e ON e.id = b.event_id
+                      LEFT JOIN payments p ON p.booking_id = b.id`;
 
 interface JoinedRow {
   booking: Record<string, unknown>;
   event: Record<string, unknown>;
+  payment: Record<string, unknown> | null;
   guest?: { id: number; full_name: string; email: string };
 }
 
@@ -54,8 +66,9 @@ function revive<T>(row: Record<string, unknown>, dates: string[]): T {
 }
 
 const toJoined = (row: JoinedRow): BookingWithEvent => ({
-  ...toBooking(revive<BookingRow>(row.booking, ["booked_at", "cancelled_at"])),
+  ...toBooking(revive<BookingRow>(row.booking, BOOKING_DATES)),
   event: toEvent(revive<EventRow>(row.event, ["starts_at", "created_at", "updated_at", "withdrawn_at"])),
+  payment: row.payment ? toPayment(revive<PaymentRow>(row.payment, PAYMENT_DATES)) : null,
 });
 
 export class PgBookingRepository implements BookingRepository {
@@ -63,11 +76,13 @@ export class PgBookingRepository implements BookingRepository {
 
   async insert(booking: NewBooking): Promise<Booking | undefined> {
     const { rows } = await this.db.query<BookingRow>(
-      `INSERT INTO bookings (reference, user_id, event_id, tickets, unit_price_paise, total_price_paise, status, booked_at)
-       VALUES ($1, $2, $3, $4::integer, $5::integer, $5::integer * $4::integer, $6, $7)
+      `INSERT INTO bookings (reference, user_id, event_id, tickets, unit_price_paise, total_price_paise,
+                             status, booked_at, hold_expires_at, confirmed_at)
+       VALUES ($1, $2, $3, $4::integer, $5::integer, $5::integer * $4::integer,
+               $6, $7, $8, CASE WHEN $6 = 'confirmed' THEN $7::timestamptz END)
        ON CONFLICT (reference) DO NOTHING
        RETURNING *`,
-      [booking.reference, booking.userId, booking.eventId, booking.tickets, booking.unitPricePaise, booking.status, booking.bookedAt],
+      [booking.reference, booking.userId, booking.eventId, booking.tickets, booking.unitPricePaise, booking.status, booking.bookedAt, booking.holdExpiresAt],
     );
     return rows[0] && toBooking(rows[0]);
   }
@@ -110,9 +125,9 @@ export class PgBookingRepository implements BookingRepository {
 
     const count = await this.db.query<{ total: number }>(`SELECT COUNT(*) AS total ${from} ${filter}`, params);
     const page = await this.db.query<JoinedRow>(
-      `SELECT row_to_json(b) AS booking, row_to_json(e) AS event,
+      `SELECT row_to_json(b) AS booking, row_to_json(e) AS event, row_to_json(p) AS payment,
               json_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email) AS guest
-         ${from} ${filter}
+         ${from} LEFT JOIN payments p ON p.booking_id = b.id ${filter}
         ORDER BY b.booked_at DESC, b.id DESC
         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, criteria.limit, criteria.offset],
@@ -130,10 +145,31 @@ export class PgBookingRepository implements BookingRepository {
     await this.db.query("UPDATE bookings SET status = 'cancelled', cancelled_at = $2 WHERE id = $1", [id, at]);
   }
 
-  async cancelConfirmedForEvent(eventId: number, at: Date): Promise<Booking[]> {
+  async markConfirmed(id: number, at: Date): Promise<void> {
+    await this.db.query("UPDATE bookings SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL WHERE id = $1", [id, at]);
+  }
+
+  async markExpired(id: number, at: Date): Promise<void> {
+    await this.db.query("UPDATE bookings SET status = 'expired', expired_at = $2 WHERE id = $1", [id, at]);
+  }
+
+  async lockLapsedHolds(now: Date, limit: number): Promise<BookingWithEvent[]> {
+    // SKIP LOCKED: a hold someone is paying for right now is left for the next sweep.
+    const { rows } = await this.db.query<JoinedRow>(
+      `${WITH_EVENT}
+        WHERE b.status = 'pending' AND b.hold_expires_at <= $1
+        ORDER BY b.hold_expires_at
+        LIMIT $2
+        FOR UPDATE OF b SKIP LOCKED`,
+      [now, limit],
+    );
+    return rows.map(toJoined);
+  }
+
+  async cancelLiveForEvent(eventId: number, at: Date): Promise<Booking[]> {
     const { rows } = await this.db.query<BookingRow>(
       `UPDATE bookings SET status = 'cancelled', cancelled_at = $2
-        WHERE event_id = $1 AND status = 'confirmed'
+        WHERE event_id = $1 AND status IN ('pending', 'confirmed')
         RETURNING *`,
       [eventId, at],
     );

@@ -2,8 +2,9 @@
  * Domain objects as they appear on the wire: snake_case JSON, rupees as
  * numbers, instants as ISO-8601 strings. The only place that shape is decided.
  */
-import { isCancellable, type BookingWithEvent, type GuestBooking } from "../domain/booking.js";
+import { effectiveStatus, isCancellable, type BookingWithEvent, type GuestBooking } from "../domain/booking.js";
 import type { Event } from "../domain/event.js";
+import type { Payment } from "../domain/payment.js";
 import { toRupees } from "../domain/money.js";
 import { isAdmin, type User } from "../domain/user.js";
 import type { SignedIn } from "../services/auth-service.js";
@@ -35,14 +36,32 @@ export const presentEvent = (event: Event) => ({
   capacity: event.capacity,
 });
 
+export const SANDBOX_OTP_HINT = "Enter the one-time password your bank sent you. In the sandbox it is 123456.";
+
+export const presentPayment = (payment: Payment) => ({
+  id: payment.id,
+  status: payment.status,
+  gateway: payment.gateway,
+  gateway_ref: payment.gatewayRef,
+  amount: toRupees(payment.amountPaise),
+  currency: payment.currency,
+  checkout_url: payment.checkoutUrl,
+  card_brand: payment.cardBrand,
+  card_last4: payment.cardLast4,
+  failure_message: payment.failureMessage,
+  refunded_amount: toRupees(payment.refundedPaise),
+  next_action: payment.status === "requires_action" ? { type: "otp" as const, message: SANDBOX_OTP_HINT } : null,
+});
+
 export const presentBooking = (booking: BookingWithEvent, now: Date) => ({
   id: booking.id,
   reference: booking.reference,
   tickets: booking.tickets,
   unit_price: toRupees(booking.unitPricePaise),
   total_price: toRupees(booking.totalPricePaise),
-  status: booking.status,
+  status: effectiveStatus(booking, now),
   booked_at: booking.bookedAt.toISOString(),
+  hold_expires_at: booking.status === "pending" ? (booking.holdExpiresAt?.toISOString() ?? null) : null,
   cancelled_at: booking.cancelledAt?.toISOString() ?? null,
   cancellable: isCancellable(booking, now),
   event: {
@@ -54,6 +73,7 @@ export const presentBooking = (booking: BookingWithEvent, now: Date) => ({
     starts_at: booking.event.startsAt.toISOString(),
     withdrawn: booking.event.withdrawnAt !== null,
   },
+  payment: booking.payment ? presentPayment(booking.payment) : null,
 });
 
 export const presentGuestBooking = (booking: GuestBooking, now: Date) => ({

@@ -27,7 +27,9 @@ try {
 
 const server = createApp(container).listen(config.port, () => {
   console.log(`[api] Nocturne API listening on http://localhost:${config.port} (${config.env})`);
+  console.log(`[api] payments through the ${container.payments.gatewayName} gateway; holds last ${config.payments.holdMinutes} min`);
 });
+container.sweeper.start(config.payments.sweepSeconds);
 
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {

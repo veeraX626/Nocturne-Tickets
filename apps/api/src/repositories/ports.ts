@@ -4,6 +4,7 @@
  */
 import type { Booking, BookingCriteria, BookingWithEvent, GuestBooking, NewBooking } from "../domain/booking.js";
 import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
+import type { GatewayName, LedgerEntry, LedgerKind, Payment, PaymentStatus } from "../domain/payment.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
 export interface UserRepository {
@@ -52,7 +53,32 @@ export interface BookingRepository {
   listForUser(userId: number): Promise<BookingWithEvent[]>;
   overview(criteria: BookingCriteria): Promise<{ items: GuestBooking[]; total: number }>;
   markCancelled(id: number, at: Date): Promise<void>;
-  cancelConfirmedForEvent(eventId: number, at: Date): Promise<Booking[]>;
+  markConfirmed(id: number, at: Date): Promise<void>;
+  markExpired(id: number, at: Date): Promise<void>;
+  /** Pending bookings whose hold has lapsed, locked (skipping any already locked). */
+  lockLapsedHolds(now: Date, limit: number): Promise<BookingWithEvent[]>;
+  /** Cancel every pending or confirmed booking of an event; returns them. */
+  cancelLiveForEvent(eventId: number, at: Date): Promise<Booking[]>;
+}
+
+export interface PaymentRepository {
+  insert(payment: { bookingId: number; gateway: GatewayName; amountPaise: number; currency: string; at: Date }): Promise<Payment>;
+  findById(id: number): Promise<Payment | undefined>;
+  lock(id: number): Promise<Payment | undefined>;
+  lockForBooking(bookingId: number): Promise<Payment | undefined>;
+  findByGatewayRef(gateway: GatewayName, gatewayRef: string): Promise<Payment | undefined>;
+  attachIntent(id: number, gatewayRef: string, checkoutUrl: string | null, at: Date): Promise<void>;
+  markSucceeded(id: number, details: { gatewayPaymentRef: string; brand: string | null; last4: string | null }, at: Date): Promise<void>;
+  markDeclined(id: number, details: { code: string; message: string; brand: string; last4: string }, at: Date): Promise<void>;
+  markRequiresAction(id: number, details: { brand: string; last4: string }, at: Date): Promise<void>;
+  recordChallengeMiss(id: number, attempts: number, at: Date): Promise<void>;
+  setStatus(id: number, status: PaymentStatus, at: Date): Promise<void>;
+  markRefunded(id: number, refundedPaise: number, at: Date): Promise<void>;
+  refundsDue(limit: number): Promise<Payment[]>;
+  /** Append to the ledger. Entries are never changed afterwards. */
+  record(entry: { paymentId: number; kind: LedgerKind; amountPaise: number; gatewayRef?: string | null; detail?: object; at: Date }): Promise<void>;
+  ledger(paymentId: number): Promise<LedgerEntry[]>;
+  rememberWebhook(gateway: GatewayName, eventId: string, type: string, at: Date): Promise<boolean>;
 }
 
 export interface Repositories {
@@ -60,6 +86,7 @@ export interface Repositories {
   loginFailures: LoginFailureRepository;
   events: EventRepository;
   bookings: BookingRepository;
+  payments: PaymentRepository;
 }
 
 /**

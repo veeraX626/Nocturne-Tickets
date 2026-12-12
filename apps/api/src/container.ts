@@ -15,6 +15,10 @@ import { JwtTokenService, type TokenService } from "./security/token-service.js"
 import { AuthService } from "./services/auth-service.js";
 import { BookingService } from "./services/booking-service.js";
 import { CatalogueService } from "./services/catalogue-service.js";
+import { HoldSweeper } from "./services/hold-sweeper.js";
+import { PaymentService } from "./services/payment-service.js";
+import type { PaymentGateway } from "./payments/gateway.js";
+import { SandboxGateway } from "./payments/sandbox-gateway.js";
 
 export interface Container {
   config: Config;
@@ -26,12 +30,20 @@ export interface Container {
   auth: AuthService;
   catalogue: CatalogueService;
   bookings: BookingService;
+  payments: PaymentService;
+  sweeper: HoldSweeper;
   close(): Promise<void>;
 }
 
 /** Replacements for tests: a fixed clock, a scripted payment gateway... */
 export interface Overrides {
   clock?: Clock;
+  gateway?: PaymentGateway;
+}
+
+function chooseGateway(_config: Config): PaymentGateway {
+  // The Stripe adapter is added beside the sandbox in its own change.
+  return new SandboxGateway();
 }
 
 export function buildContainer(config: Config, overrides: Overrides = {}): Container {
@@ -43,8 +55,12 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
   const throttle = new LoginThrottle(uow.repos.loginFailures, clock, config.login.attempts, config.login.windowSeconds);
   const auth = new AuthService(uow, hasher, tokens, throttle);
   const catalogue = new CatalogueService(uow, clock);
-  const bookings = new BookingService(uow, clock);
+  const gateway = overrides.gateway ?? chooseGateway(config);
+  const payments = new PaymentService(uow, gateway, clock, config.payments.currency);
+  const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes);
+  const sweeper = new HoldSweeper(uow, payments, clock);
   catalogue.onWithdraw(bookings.voidBookingsOf);
+  catalogue.afterWithdraw(bookings.refundWithdrawn);
 
   return {
     config,
@@ -56,6 +72,11 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
     auth,
     catalogue,
     bookings,
-    close: () => pool.end(),
+    payments,
+    sweeper,
+    close: async () => {
+      sweeper.stop();
+      await pool.end();
+    },
   };
 }

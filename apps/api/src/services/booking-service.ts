@@ -1,5 +1,6 @@
 /** Use cases for bookings. Knows nothing about HTTP. */
 import {
+  effectiveStatus,
   newReference,
   type BookingCriteria,
   type BookingWithEvent,
@@ -10,6 +11,7 @@ import { problems } from "../domain/errors.js";
 import { hasStarted, type Event } from "../domain/event.js";
 import { isAdmin, type User } from "../domain/user.js";
 import type { Repositories, UnitOfWork } from "../repositories/ports.js";
+import type { PaymentService } from "./payment-service.js";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -33,23 +35,33 @@ export class BookingService {
   constructor(
     private readonly uow: UnitOfWork,
     private readonly clock: Clock,
+    private readonly payments: PaymentService,
+    private readonly holdMinutes: number,
   ) {}
 
   /**
    * Book `tickets` seats. Seats are taken by one conditional UPDATE inside a
    * transaction; if it touches no row, the event is read only to explain why.
+   * A priced booking starts as a hold with a payment to complete; a free one
+   * is confirmed at once.
    */
   async book(user: User, eventId: number, tickets: number): Promise<BookingWithEvent> {
     const now = this.clock.now();
     const id = await this.uow.transaction(async (repos) => {
       const event = await repos.events.takeSeats(eventId, tickets, now);
       if (!event) throw seatRefusal(await repos.events.findLive(eventId), eventId, tickets, now);
-      return this.insertBooking(repos, user, event, tickets, now);
+      const bookingId = await this.insertBooking(repos, user, event, tickets, now);
+      if (event.pricePaise > 0) await this.payments.newPaymentFor(repos, bookingId, event.pricePaise * tickets, now);
+      return bookingId;
     });
+    const booking = (await this.uow.repos.bookings.findWithEvent(id))!;
+    if (!booking.payment) return booking;
+    await this.payments.open(booking, user);
     return (await this.uow.repos.bookings.findWithEvent(id))!;
   }
 
   private async insertBooking(repos: Repositories, user: User, event: Event, tickets: number, now: Date): Promise<number> {
+    const priced = event.pricePaise > 0;
     // References are random; on the rare clash, draw again.
     for (let attempt = 0; attempt < 5; attempt++) {
       const booking = await repos.bookings.insert({
@@ -58,8 +70,9 @@ export class BookingService {
         eventId: event.id,
         tickets,
         unitPricePaise: event.pricePaise,
-        status: "confirmed",
+        status: priced ? "pending" : "confirmed",
         bookedAt: now,
+        holdExpiresAt: priced ? new Date(now.getTime() + this.holdMinutes * 60_000) : null,
       });
       if (booking) return booking.id;
     }
@@ -99,26 +112,38 @@ export class BookingService {
    */
   async cancel(user: User, id: number): Promise<BookingWithEvent> {
     const now = this.clock.now();
-    await this.uow.transaction(async (repos) => {
+    const plan = await this.uow.transaction(async (repos) => {
       const booking = await repos.bookings.lockWithEvent(id);
       if (!booking) throw problems.notFound(`There is no booking with id ${id}.`);
       if (booking.userId !== user.id) throw problems.forbidden("Only the person who made this booking can cancel it.");
       if (booking.status === "cancelled") {
         throw problems.conflict("already-cancelled", `Booking ${booking.reference} is already cancelled.`);
       }
+      if (effectiveStatus(booking, now) === "expired") {
+        throw problems.conflict("hold-expired", `The hold on booking ${booking.reference} has already run out; its seats are back on sale.`);
+      }
       if (hasStarted(booking.event, now)) {
         throw problems.conflict("event-started", `${booking.event.name} has already started, so this booking can't be cancelled.`);
       }
       await repos.bookings.markCancelled(booking.id, now);
       await repos.events.returnSeats(booking.eventId, booking.tickets, now);
+      return this.payments.release(repos, booking.id, now, "cancelled_by_guest");
     });
+    // Refunds talk to the gateway, so they happen after the commit.
+    await this.payments.afterRelease(plan);
     return (await this.uow.repos.bookings.findWithEvent(id))!;
   }
 
-  /** Withdrawal listener: an event leaving the programme takes its bookings with it. */
+  /** Withdrawal listener: an event leaving the programme cancels its bookings; paid ones get refunded. */
   readonly voidBookingsOf = async (repos: Repositories, event: Event, now: Date): Promise<void> => {
-    const cancelled = await repos.bookings.cancelConfirmedForEvent(event.id, now);
+    const cancelled = await repos.bookings.cancelLiveForEvent(event.id, now);
+    for (const booking of cancelled) await this.payments.release(repos, booking.id, now, "event_withdrawn");
     const seats = cancelled.reduce((sum, booking) => sum + booking.tickets, 0);
     if (seats > 0) await repos.events.returnSeats(event.id, seats, now);
+  };
+
+  /** After a withdrawal commits: make the refunds it marked as due. */
+  readonly refundWithdrawn = async (): Promise<void> => {
+    await this.payments.refundAllDue();
   };
 }

@@ -9,11 +9,14 @@ import { DuplicateError, type Repositories, type UnitOfWork } from "../repositor
  * payments) can react without the catalogue knowing they exist.
  */
 export type WithdrawalListener = (repos: Repositories, event: Event, now: Date) => Promise<void>;
+/** Called once the withdrawal has committed: for slow, outside work such as refunds. */
+export type WithdrawnListener = (event: Event) => Promise<void>;
 
 const codeTaken = (code: string) => problems.conflict("event-code-taken", `Event code "${code}" is already in use.`);
 
 export class CatalogueService {
   private readonly listeners: WithdrawalListener[] = [];
+  private readonly afterListeners: WithdrawnListener[] = [];
 
   constructor(
     private readonly uow: UnitOfWork,
@@ -22,6 +25,10 @@ export class CatalogueService {
 
   onWithdraw(listener: WithdrawalListener): void {
     this.listeners.push(listener);
+  }
+
+  afterWithdraw(listener: WithdrawnListener): void {
+    this.afterListeners.push(listener);
   }
 
   async get(id: number): Promise<Event> {
@@ -64,13 +71,15 @@ export class CatalogueService {
 
   /** Take the event off the programme; listeners settle its bookings in the same transaction. */
   async withdraw(id: number): Promise<void> {
-    await this.uow.transaction(async (repos) => {
-      const event = await repos.events.lockLive(id);
-      if (!event) throw problems.notFound(`There is no event with id ${id}.`);
+    const event = await this.uow.transaction(async (repos) => {
+      const live = await repos.events.lockLive(id);
+      if (!live) throw problems.notFound(`There is no event with id ${id}.`);
       const now = this.clock.now();
       await repos.events.withdraw(id, now);
-      for (const listener of this.listeners) await listener(repos, event, now);
+      for (const listener of this.listeners) await listener(repos, live, now);
+      return live;
     });
+    for (const listener of this.afterListeners) await listener(event);
   }
 
   private refusePastStart(startsAt: Date): void {

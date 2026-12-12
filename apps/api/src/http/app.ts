@@ -12,6 +12,7 @@ import { authenticate } from "./middleware/authenticate.js";
 import { authRoutes } from "./routes/auth.js";
 import { bookingRoutes, eventBookingRoutes } from "./routes/bookings.js";
 import { eventRoutes } from "./routes/events.js";
+import { paymentRoutes, webhookHandler } from "./routes/payments.js";
 import { healthRoutes } from "./routes/health.js";
 
 function trustProxySetting(raw: string): boolean | number | string {
@@ -43,6 +44,12 @@ export function createApp(container: Container): Express {
       maxAge: 600,
     }),
   );
+  // Gateway webhooks are verified against their exact bytes, so they skip JSON parsing.
+  app.post(
+    "/api/payments/webhooks/:gateway",
+    express.raw({ type: "*/*", limit: "1mb" }),
+    webhookHandler(container.payments),
+  );
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api", healthRoutes(container.pool));
@@ -52,6 +59,7 @@ export function createApp(container: Container): Express {
   const signedIn = authenticate(container.auth);
   app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock)));
   app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.clock));
+  app.use("/api/payments", signedIn, paymentRoutes(container.payments, container.clock));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
