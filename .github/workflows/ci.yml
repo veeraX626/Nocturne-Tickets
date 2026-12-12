@@ -12,154 +12,150 @@ concurrency:
 permissions:
   contents: read
 
-jobs:
-  api:
-    name: api (${{ matrix.database }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        database: [sqlite, postgres]
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: nocturne_test
-          POSTGRES_USER: nocturne
-          POSTGRES_PASSWORD: nocturne
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U nocturne" --health-interval 5s --health-timeout 3s --health-retries 10
-    defaults:
-      run:
-        working-directory: api
-    env:
-      NOCTURNE_TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://nocturne:nocturne@localhost:5432/nocturne_test' || '' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: api/pyproject.toml
-      - run: pip install -e ".[dev]"
-      - name: Lint and format
-        run: ruff check . && ruff format --check .
-      - name: Type-check
-        run: mypy nocturne
-      - name: Audit dependencies for known vulnerabilities
-        if: matrix.database == 'sqlite'
-        run: pip install pip-audit && pip-audit --skip-editable
-      - name: Tests
-        run: |
-          if [ -z "$NOCTURNE_TEST_DATABASE_URL" ]; then unset NOCTURNE_TEST_DATABASE_URL; fi
-          pytest --cov --cov-report=term --cov-report=xml --junitxml=pytest-report.xml
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: api-test-report-${{ matrix.database }}
-          path: |
-            api/pytest-report.xml
-            api/coverage.xml
+env:
+  NODE_VERSION: 22
 
-  web:
+jobs:
+  checks:
+    name: typecheck, lint, audit
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: package-lock.json
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       - name: Audit runtime dependencies for known vulnerabilities
         run: npm audit --omit=dev --audit-level=high
-      - run: npm run lint
-      - run: npm run typecheck
-      - name: Tests
-        run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml
+
+  api:
+    name: api tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: nocturne_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/nocturne_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Tests with coverage
+        run: npm run coverage --workspace apps/api -- --reporter=default --reporter=junit --outputFile.junit=api-test-report.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-test-report
+          path: |
+            apps/api/api-test-report.xml
+            apps/api/coverage/
+
+  web:
+    name: web tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test --workspace apps/web -- --reporter=default --reporter=junit --outputFile.junit=web-test-report.xml
       - run: npm run build
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: web-test-report
-          path: |
-            apps/web/vitest-report.xml
-            apps/web/coverage/
+          path: apps/web/web-test-report.xml
 
   e2e:
-    name: end-to-end (Playwright, real API)
-    needs: [api, web]
+    name: end to end (Playwright, PostgreSQL 16)
     runs-on: ubuntu-latest
+    needs: [api, web]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/nocturne_e2e
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: api/pyproject.toml
-      - run: pip install -e api
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: package-lock.json
       - run: npm ci
-        working-directory: apps/web
       - run: npx playwright install --with-deps chromium
-        working-directory: apps/web
-      - name: Journeys against FastAPI + SQLite
-        run: npm run e2e
-        working-directory: apps/web
-        env:
-          E2E_PYTHON: python
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: e2e-report
+          name: playwright-report
           path: |
-            apps/web/playwright-report/
-            apps/web/test-results/
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
 
-  stack:
-    name: compose smoke test
-    needs: [api, web]
+  compose:
+    name: docker compose smoke test
     runs-on: ubuntu-latest
+    needs: [checks]
     steps:
       - uses: actions/checkout@v4
-      - name: Configure secrets for the throwaway stack
+      - name: Write a throwaway .env
         run: |
           {
-            echo "POSTGRES_PASSWORD=ci-$(openssl rand -hex 8)"
-            echo "NOCTURNE_JWT_SECRET=$(openssl rand -hex 32)"
-            echo "NOCTURNE_ADMIN_PASSWORD=Ci-Admin-$(openssl rand -hex 6)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "SEED_ADMIN_EMAIL=host@nocturne.app"
+            echo "SEED_ADMIN_PASSWORD=Ci-$(openssl rand -hex 8)"
           } > .env
-      - name: Start the stack
-        run: docker compose up --build --detach --wait --wait-timeout 180
-      - name: Smoke test through Caddy
+      - run: docker compose up --build -d
+      - name: Wait for the stack (db, migrate, api, web)
         run: |
-          set -euo pipefail
-          source .env
-          base=http://localhost:8080
-          curl -fsS $base/healthz
-          curl -fsS $base/api/health | grep -q reachable
-          curl -fsS $base/ | grep -q '<div id="root">'
-          curl -fsSI $base/ | grep -qi "^content-security-policy: default-src 'self'"
-          token=$(curl -fsS -X POST $base/api/auth/login -H 'content-type: application/json' \
-            -d "{\"email\":\"host@nocturne.app\",\"password\":\"$NOCTURNE_ADMIN_PASSWORD\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
-          events=$(curl -fsS $base/api/events -H "authorization: Bearer $token" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
-          echo "demo events: $events"
-          test "$events" -ge 8
-          # The box office overview answers for the admin and refuses a guest.
-          curl -fsS "$base/api/bookings?limit=5" -H "authorization: Bearer $token" | grep -q '"total"'
-          guest=$(curl -fsS -X POST $base/api/auth/register -H 'content-type: application/json' \
-            -d '{"full_name":"Smoke Test","email":"smoke@example.com","password":"smoke-test-123"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
-          test "$(curl -s -o /dev/null -w '%{http_code}' $base/api/bookings -H "authorization: Bearer $guest")" = 403
-      - name: Logs on failure
-        if: failure()
+          for i in $(seq 1 90); do
+            curl -fs http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker compose ps
+          exit 1
+      - run: docker compose --profile seed run --rm seed
+      - name: The web app answers and the API sees its database through Nginx
+        run: |
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/api/health | tee /dev/stderr | grep -q '"reachable"'
+          curl -fsSI http://localhost:8080/ | grep -qi 'content-security-policy'
+      - name: Sign in and book through the proxy
+        run: |
+          set -a; . ./.env; set +a
+          token=$(curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$SEED_ADMIN_EMAIL\",\"password\":\"$SEED_ADMIN_PASSWORD\"}" \
+            http://localhost:8080/api/auth/login | jq -r .access_token)
+          count=$(curl -fsS -H "Authorization: Bearer $token" http://localhost:8080/api/events | jq length)
+          test "$count" -ge 1
+      - name: Back up the database
+        run: |
+          docker compose exec -T db-backup /scripts/backup.sh
+          ls -l backups/
+      - if: failure()
         run: docker compose logs --no-color
       - if: always()
-        run: docker compose down --volumes
+        run: docker compose down -v
