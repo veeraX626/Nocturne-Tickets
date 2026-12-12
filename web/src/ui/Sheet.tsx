@@ -20,17 +20,17 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="sheet-in m-0 ml-auto h-dvh max-h-none w-full max-w-xl overflow-y-auto bg-paper p-0 text-ink shadow-2xl"
+      className="sheet-in m-0 ml-auto h-dvh max-h-none w-full max-w-xl overflow-y-auto border-l border-seam bg-stalls p-0 text-cream shadow-2xl"
     >
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-rule bg-paper/95 px-6 py-5 backdrop-blur sm:px-8">
-        <h2 id={titleId} className="semi-wide text-2xl font-bold">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-seam bg-stalls/90 px-6 py-5 backdrop-blur sm:px-8">
+        <h2 id={titleId} className="display text-3xl">
           {title}
         </h2>
-        <button type="button" onClick={close} aria-label="Close" className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-rule/60">
+        <button type="button" onClick={close} aria-label="Close" className="press grid size-11 cursor-pointer place-items-center rounded-full border border-seam hover:border-cream/60">
           <XIcon className="size-5" aria-hidden />
         </button>
       </header>
-      <div className="px-6 py-6 sm:px-8">
+      <div className="px-6 py-7 sm:px-8">
         <CloseModal.Provider value={close}>{children}</CloseModal.Provider>
       </div>
     </dialog>

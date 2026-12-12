@@ -32,9 +32,9 @@ export function Modal({
       role={role}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-3xl bg-paper p-7 text-ink shadow-2xl"
+      className="pop-in m-auto w-[min(30rem,calc(100%-2rem))] rounded-3xl border border-seam bg-stalls p-7 text-cream shadow-2xl"
     >
-      <h2 id={titleId} className="semi-wide text-2xl font-bold">
+      <h2 id={titleId} className="display text-3xl">
         {title}
       </h2>
       <CloseModal.Provider value={close}>{children}</CloseModal.Provider>

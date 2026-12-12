@@ -51,3 +51,28 @@ export function groupByDay(events: EventItem[], { now = new Date(), timeZone }: 
   }
   return [...days.values()];
 }
+
+export interface Month {
+  /** Local calendar month, YYYY-MM. */
+  key: string;
+  /** "December 2026". */
+  label: string;
+  /** Each event with the day it falls on, soonest first. */
+  entries: { event: EventItem; day: Day }[];
+}
+
+/** Group events by the calendar month they start in, each still knowing its day. */
+export function groupByMonth(events: EventItem[], options: Options = {}): Month[] {
+  const name = new Intl.DateTimeFormat("en-GB", { timeZone: options.timeZone, month: "long", year: "numeric" });
+  const months = new Map<string, Month>();
+  for (const day of groupByDay(events, options)) {
+    const key = day.key.slice(0, 7);
+    let month = months.get(key);
+    if (!month) {
+      month = { key, label: name.format(new Date(day.events[0]!.starts_at)), entries: [] };
+      months.set(key, month);
+    }
+    for (const event of day.events) month.entries.push({ event, day });
+  }
+  return [...months.values()];
+}

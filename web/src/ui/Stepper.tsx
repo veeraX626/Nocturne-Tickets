@@ -18,7 +18,6 @@ interface Props {
   optional?: boolean;
   prefix?: string;
   size?: "md" | "lg";
-  tone?: "paper" | "night";
   hideLabel?: boolean;
   error?: string;
 }
@@ -40,7 +39,6 @@ export function Stepper({
   optional = false,
   prefix,
   size = "md",
-  tone = "paper",
   hideLabel = false,
   error,
 }: Props) {
@@ -59,17 +57,14 @@ export function Stepper({
   const big = size === "lg";
 
   const buttonClass = clsx(
-    "grid shrink-0 place-items-center rounded-full border-2 transition-colors duration-150",
-    "disabled:cursor-not-allowed disabled:opacity-35",
+    "press grid shrink-0 cursor-pointer place-items-center rounded-full border border-seam bg-stalls text-cream",
+    "enabled:hover:border-footlight enabled:hover:text-footlight disabled:cursor-not-allowed disabled:opacity-30",
     big ? "size-14" : "size-11",
-    tone === "night"
-      ? "border-moon/40 text-moon enabled:hover:bg-moon enabled:hover:text-night"
-      : "border-ink/15 bg-card text-ink enabled:hover:border-ink enabled:hover:bg-ink enabled:hover:text-paper",
   );
 
   return (
     <div>
-      <label htmlFor={id} className={clsx("mb-1.5 block text-sm font-medium", hideLabel && "sr-only")}>
+      <label htmlFor={id} className={clsx("mb-2 block text-sm font-medium text-cream/90", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -85,7 +80,7 @@ export function Stepper({
         </button>
         <div className="relative">
           {prefix && (
-            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-soft">
+            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-haze">
               {prefix}
             </span>
           )}
@@ -99,12 +94,9 @@ export function Stepper({
             aria-invalid={error ? true : undefined}
             onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
             className={clsx(
-              "tabular rounded-xl border-2 text-center font-semibold outline-none transition-colors",
-              big ? "wide h-14 w-24 text-3xl" : "h-11 w-24 text-lg",
+              "tabular rounded-xl border border-seam bg-velvet/60 text-center font-semibold text-cream outline-none transition-colors placeholder:text-haze/60 focus:border-footlight",
+              big ? "h-14 w-24 text-3xl" : "h-11 w-24 text-lg",
               prefix && "pl-6",
-              tone === "night"
-                ? "border-moon/30 bg-night-raised text-moon focus:border-moon"
-                : "border-ink/15 bg-card focus:border-ink",
               error && "border-bad!",
             )}
           />
@@ -121,7 +113,7 @@ export function Stepper({
         </button>
       </div>
       {!optional && error && (
-        <p role="alert" className="mt-1.5 text-sm text-bad">
+        <p role="alert" className="mt-2 text-sm text-bad">
           {error}
         </p>
       )}

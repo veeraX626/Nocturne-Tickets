@@ -3,15 +3,17 @@ import { useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
 import { BookingSheet } from "@/features/booking/BookingSheet";
+import { availability } from "@/features/booking/rules";
 import { api } from "@/lib/api";
 import type { EventItem } from "@/lib/types";
 import { useNowUntilNext } from "@/lib/useNow";
 import { ErrorPanel, LoadingRows } from "@/ui/States";
 
+import { EventCard } from "./EventCard";
+import { FeaturedEvent } from "./FeaturedEvent";
 import { FilterBar } from "./FilterBar";
 import { isEmpty, parseFilters, serializeFilters, toSearchQuery, type Filters } from "./filters";
-import { StationRow } from "./StationRow";
-import { groupByDay } from "./timeline";
+import { groupByMonth } from "./timeline";
 
 export function ProgrammePage() {
   const search = useSearch();
@@ -27,7 +29,12 @@ export function ProgrammePage() {
 
   const events = programme.data ?? [];
   const now = useNowUntilNext(events.map((e) => new Date(e.starts_at).getTime()));
-  const days = groupByDay(events, { now });
+  // Unfiltered, the next event you can still book leads the page.
+  const featured = filtered ? undefined : events.find((e) => availability(e, now).state === "open");
+  const months = groupByMonth(
+    events.filter((e) => e !== featured),
+    { now },
+  );
 
   const apply = (next: Filters) => {
     const query = serializeFilters(next);
@@ -36,44 +43,45 @@ export function ProgrammePage() {
 
   return (
     <>
-      <header className="max-w-5xl">
-        <h1 className="wide text-5xl font-extrabold sm:text-6xl lg:text-7xl">What's on</h1>
-        <p className="mt-3 max-w-[52ch] text-lg text-ink-soft">
-          Concerts, talks, matches and plays, soonest first. Pick a line, set a date or a budget, and book seats in two taps.
-        </p>
-      </header>
+      {featured ? (
+        <FeaturedEvent event={featured} now={now} count={events.length} onBook={setBooking} />
+      ) : (
+        <header className="page pt-28 sm:pt-32">
+          <h1 className="display text-5xl sm:text-7xl">What's on</h1>
+          <p className="mt-3 text-lg text-haze">
+            {filtered ? "Events matching your search, soonest first." : "Concerts, talks, matches and plays, soonest first."}
+          </p>
+        </header>
+      )}
 
-      <div className="max-w-5xl">
-        <FilterBar key={search} applied={filters} onApply={apply} />
+      <div id="programme" className="page scroll-mt-20">
+        <div className="mt-10">
+          <FilterBar key={search} applied={filters} onApply={apply} />
+        </div>
 
-        <section aria-label="Programme" aria-busy={programme.isFetching} className="mt-10">
+        <section aria-label="Programme" aria-busy={programme.isFetching} className="mt-14">
           {programme.isPending ? (
             <LoadingRows />
           ) : programme.isError ? (
             <ErrorPanel error={programme.error} onRetry={() => programme.refetch()} />
-          ) : days.length === 0 ? (
-            <div className="rounded-3xl border-2 border-dashed border-rule px-6 py-14 text-center">
-              <p className="semi-wide text-xl font-bold">
-                {filtered ? "No events match these filters." : "Nothing is scheduled yet."}
-              </p>
-              <p className="mt-2 text-ink-soft">
-                {filtered ? "Try another line, a wider date range or a higher price." : "New events appear here as soon as the box office adds them."}
+          ) : events.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-seam px-6 py-16 text-center">
+              <p className="display text-3xl">{filtered ? "No events match these filters." : "Nothing is scheduled yet."}</p>
+              <p className="mt-3 text-haze">
+                {filtered ? "Try another category, a wider date range or a higher price." : "New events appear here as soon as the box office adds them."}
               </p>
             </div>
           ) : (
-            <ol className="space-y-12">
-              {days.map((day) => (
-                <li key={day.key}>
-                  <h2 className="grid grid-cols-[2.5rem_1fr] items-end gap-x-3 sm:grid-cols-[3.5rem_1fr]">
-                    <span className="wide tabular text-center text-3xl leading-none font-extrabold sm:text-4xl">{day.dayOfMonth}</span>
-                    <span className="flex flex-wrap items-baseline gap-x-3 pb-0.5">
-                      <span className="semi-wide text-xl font-bold">{day.label}</span>
-                      {day.label.length < 10 && <span className="text-ink-soft">{`${day.weekday} ${day.dayOfMonth} ${day.month}`}</span>}
-                    </span>
+            <ol className="space-y-16">
+              {months.map((month) => (
+                <li key={month.key}>
+                  <h2 className="flex items-baseline justify-between gap-4 border-b border-seam pb-4">
+                    <span className="display text-4xl sm:text-5xl">{month.label}</span>
+                    <span className="text-sm text-haze">{month.entries.length === 1 ? "1 event" : `${month.entries.length} events`}</span>
                   </h2>
-                  <div className="mt-2">
-                    {day.events.map((event, i) => (
-                      <StationRow key={event.id} event={event} now={now} last={i === day.events.length - 1} onBook={setBooking} />
+                  <div className="mt-8 grid gap-x-6 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+                    {month.entries.map(({ event, day }) => (
+                      <EventCard key={event.id} event={event} day={day} now={now} onBook={setBooking} />
                     ))}
                   </div>
                 </li>
@@ -81,6 +89,13 @@ export function ProgrammePage() {
             </ol>
           )}
         </section>
+
+        <footer className="mt-24 border-t border-seam py-8 text-sm text-haze">
+          Photographs from Wikimedia Commons, used under CC BY, CC BY-SA and CC0 licences.{" "}
+          <a href="/covers/credits.html" className="underline decoration-seam underline-offset-4 hover:text-cream hover:decoration-cream">
+            Photo credits
+          </a>
+        </footer>
       </div>
 
       {booking && <BookingSheet event={booking} onClose={() => setBooking(null)} />}

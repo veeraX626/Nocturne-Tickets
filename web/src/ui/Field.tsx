@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
-const control =
-  "w-full rounded-xl border-2 border-ink/15 bg-card px-3.5 py-2.5 text-base outline-none transition-colors placeholder:text-ink-soft/70 focus:border-ink aria-[invalid=true]:border-bad";
+export const control =
+  "w-full rounded-xl border border-seam bg-velvet/60 px-4 py-3 text-base text-cream outline-none transition-colors placeholder:text-haze/60 hover:border-haze/50 focus:border-footlight focus:bg-velvet aria-[invalid=true]:border-bad";
 
 interface Base {
   label: string;
@@ -13,16 +13,16 @@ interface Base {
 function Shell({ id, label, error, hint, children }: Base & { id: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-cream/90">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-bad">
+        <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-bad">
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-1.5 text-sm text-ink-soft">{hint}</p>
+        <p className="mt-2 text-sm text-haze">{hint}</p>
       ) : null}
     </div>
   );

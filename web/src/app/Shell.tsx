@@ -6,7 +6,7 @@ import { Link, useLocation } from "wouter";
 
 import { useSession } from "@/features/session/store";
 import type { Account } from "@/lib/types";
-import { LineMark } from "@/ui/LineMark";
+import { Wordmark } from "@/ui/Mark";
 
 interface Stop {
   href: string;
@@ -23,9 +23,18 @@ function stopsFor(account: Account): Stop[] {
   return stops;
 }
 
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
 /**
- * The app frame. On wide screens the navigation is a line on the night panel
- * with each page as a station; on phones it becomes a bottom tab bar.
+ * The app frame: a glass bar across the top that the featured photograph runs
+ * under, the pages as one segmented control, and a tab bar on phones.
  */
 export function Shell({ account, children }: { account: Account; children: ReactNode }) {
   const [location] = useLocation();
@@ -39,75 +48,70 @@ export function Shell({ account, children }: { account: Account; children: React
   };
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr]">
-      <a href="#main" className="sr-only z-50 rounded-full bg-moon px-4 py-2 text-night focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+    <div className="house min-h-dvh">
+      <a href="#main" className="sr-only z-50 rounded-full bg-footlight px-4 py-2 font-semibold text-on-footlight focus:not-sr-only focus:fixed focus:top-3 focus:left-4">
         Skip to content
       </a>
 
-      <aside className="flex items-center bg-night text-moon lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch">
-        <div className="flex-1 px-5 py-4 lg:flex-none lg:px-7 lg:pt-8 lg:pb-10">
-          <Link href="/" className="flex items-center gap-3 rounded-lg">
-            <LineMark />
-            <span className="wide text-xl font-bold tracking-tight">Nocturne</span>
+      <header className="fixed inset-x-0 top-0 z-40">
+        {/* The glass is its own layer: a backdrop filter on the header itself would
+            become the containing block of the fixed tab bar below and pin it up here. */}
+        <div aria-hidden className="absolute inset-0 -z-10 border-b border-cream/8 bg-velvet/55 backdrop-blur-xl backdrop-saturate-150" />
+        <div className="page flex h-16 items-center gap-4">
+          <Link href="/" className="mr-auto rounded-lg" aria-label="Nocturne, what's on">
+            <Wordmark />
           </Link>
-        </div>
 
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-night-line bg-night lg:static lg:flex-1 lg:border-0 lg:px-7"
-        >
-          <ol className="relative grid auto-cols-fr grid-flow-col lg:block">
-            {/* The line the stations sit on (desktop only). */}
-            <span aria-hidden className="absolute top-4 bottom-4 left-[0.6875rem] hidden w-1 rounded-full bg-night-line lg:block" />
-            {stops.map((stop) => {
-              const here = stop.href === "/" ? location === "/" : location.startsWith(stop.href);
-              const StopIcon = stop.icon;
-              return (
-                <li key={stop.href} className="relative lg:py-2">
-                  <Link
-                    href={stop.href}
-                    aria-current={here ? "page" : undefined}
-                    className={clsx(
-                      "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium lg:min-h-11 lg:flex-row lg:justify-start lg:gap-4 lg:text-base",
-                      here ? "text-moon" : "text-moon/65 hover:text-moon",
-                    )}
-                  >
-                    <span
-                      aria-hidden
+          <nav
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-cream/10 bg-velvet/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none"
+          >
+            <ul className="grid auto-cols-fr grid-flow-col md:flex md:gap-1 md:rounded-full md:border md:border-cream/10 md:bg-stalls/70 md:p-1">
+              {stops.map((stop) => {
+                const here = stop.href === "/" ? location === "/" : location.startsWith(stop.href);
+                const StopIcon = stop.icon;
+                return (
+                  <li key={stop.href}>
+                    <Link
+                      href={stop.href}
+                      aria-current={here ? "page" : undefined}
                       className={clsx(
-                        "relative hidden size-[1.625rem] shrink-0 rounded-full border-4 transition-colors lg:block",
-                        here ? "border-moon bg-moon" : "border-night-line bg-night",
+                        "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors md:min-h-10 md:flex-row md:gap-2 md:rounded-full md:px-4 md:text-sm",
+                        here ? "text-footlight md:bg-cream md:text-velvet" : "text-cream/70 hover:text-cream",
                       )}
                     >
-                      {here && <span className="absolute inset-1 rounded-full bg-night" />}
-                    </span>
-                    <StopIcon className="size-6 lg:hidden" weight={here ? "fill" : "regular"} aria-hidden />
-                    <span className={clsx(here && "lg:semi-wide lg:font-semibold")}>{stop.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+                      <StopIcon className="size-6 md:size-[18px]" weight={here ? "fill" : "regular"} aria-hidden />
+                      {stop.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-        {/* One sign-out control: top right on phones, foot of the panel on desktop. */}
-        <div className="px-4 lg:border-t lg:border-night-line lg:px-7 lg:py-6">
-          <div className="hidden lg:block">
-            <p className="font-semibold">{account.full_name}</p>
-            <p className="truncate text-sm text-moon/65">{account.is_admin ? "Box-office team" : account.email}</p>
+          <div className="flex items-center gap-3 md:ml-auto">
+            <span className="hidden items-center gap-2.5 lg:flex" title={account.email}>
+              <span aria-hidden className="grid size-9 place-items-center rounded-full bg-box text-sm font-semibold ring-1 ring-seam">
+                {initials(account.full_name)}
+              </span>
+              <span className="leading-tight">
+                <span className="block text-sm font-medium">{account.full_name}</span>
+                <span className="block text-xs text-haze">{account.is_admin ? "Box-office team" : "Guest"}</span>
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={leave}
+              className="press grid size-11 cursor-pointer place-items-center rounded-full border border-cream/15 text-cream/85 hover:border-cream/50 hover:text-cream"
+            >
+              <SignOutIcon className="size-5" aria-hidden />
+              <span className="sr-only">Sign out</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={leave}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-night-line px-4 text-sm font-medium hover:border-moon lg:mt-4"
-          >
-            <SignOutIcon className="size-5" aria-hidden />
-            Sign out
-          </button>
         </div>
-      </aside>
+      </header>
 
-      <main id="main" className="min-w-0 px-5 pt-8 pb-28 sm:px-8 lg:px-14 lg:pt-14 lg:pb-16">
+      <main id="main" className="min-w-0 pb-28 md:pb-16">
         {children}
       </main>
     </div>

@@ -8,7 +8,7 @@ import { fromLocalInput, toLocalInput } from "@/lib/dates";
 import { ProblemError } from "@/lib/http";
 import { CATEGORIES, type Category, type EventDraft, type EventItem } from "@/lib/types";
 import { Button } from "@/ui/Button";
-import { SelectField, TextField } from "@/ui/Field";
+import { SelectField, TextField, control } from "@/ui/Field";
 import { useCloseModal } from "@/ui/modalContext";
 import { Stepper } from "@/ui/Stepper";
 
@@ -132,7 +132,7 @@ export function EventForm({ event }: { event?: EventItem }) {
           error={errors.price}
         />
         {event ? (
-          <p className="max-w-[24ch] self-end text-sm text-ink-soft">
+          <p className="max-w-[24ch] self-end text-sm text-haze">
             {event.seats_available} of {event.capacity} seats left. Use Add seats to grow the room.
           </p>
         ) : (
@@ -140,7 +140,7 @@ export function EventForm({ event }: { event?: EventItem }) {
         )}
       </div>
       <div>
-        <label htmlFor="event-description" className="mb-1.5 block text-sm font-medium">
+        <label htmlFor="event-description" className="mb-2 block text-sm font-medium text-cream/90">
           Description
         </label>
         <textarea
@@ -148,11 +148,11 @@ export function EventForm({ event }: { event?: EventItem }) {
           rows={3}
           value={values.description}
           onChange={(e) => set("description", e.target.value)}
-          className="w-full rounded-xl border-2 border-ink/15 bg-card px-3.5 py-2.5 outline-none focus:border-ink"
+          className={control}
         />
       </div>
       {general && (
-        <p role="alert" className="rounded-xl bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
+        <p role="alert" className="rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
           {general}
         </p>
       )}

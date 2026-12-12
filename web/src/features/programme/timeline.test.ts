@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { anEvent } from "@/test/fixtures";
 
-import { groupByDay } from "./timeline";
+import { groupByDay, groupByMonth } from "./timeline";
 
 const zone = "Asia/Kolkata";
 // 10 Jan 2027, 09:00 in Mumbai
@@ -37,5 +37,28 @@ describe("groupByDay", () => {
 
   it("returns nothing for no events", () => {
     expect(groupByDay([], { now, timeZone: zone })).toEqual([]);
+  });
+});
+
+describe("groupByMonth", () => {
+  it("gathers the days of each local month under its name, keeping each event's day", () => {
+    const months = groupByMonth(
+      [
+        anEvent({ name: "New Year's Eve", starts_at: "2026-12-31T14:00:00Z" }),
+        anEvent({ name: "Midnight", starts_at: "2026-12-31T19:00:00Z" }), // 1 Jan 00:30 IST
+        anEvent({ name: "Later", starts_at: "2027-01-16T14:00:00Z" }),
+      ],
+      { now: new Date("2026-12-31T03:30:00Z"), timeZone: zone },
+    );
+
+    expect(months.map((m) => m.label)).toEqual(["December 2026", "January 2027"]);
+    expect(months[1]?.entries.map((e) => [e.event.name, e.day.label])).toEqual([
+      ["Midnight", "Tomorrow"],
+      ["Later", "Saturday 16 January"],
+    ]);
+  });
+
+  it("returns nothing for no events", () => {
+    expect(groupByMonth([], { now, timeZone: zone })).toEqual([]);
   });
 });

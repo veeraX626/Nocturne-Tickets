@@ -5,32 +5,34 @@ import { Link } from "wouter";
 import { api } from "@/lib/api";
 import { ProblemError } from "@/lib/http";
 import { LINES } from "@/lib/categories";
+import { HOUSE_PHOTO } from "@/lib/covers";
 import { CATEGORIES } from "@/lib/types";
 import { Button } from "@/ui/Button";
 import { TextField } from "@/ui/Field";
-import { LineMark } from "@/ui/LineMark";
-import { NightMap } from "@/ui/NightMap";
+import { Wordmark } from "@/ui/Mark";
 
 import { useSession } from "./store";
 
-/** Split screen: the night map on the plum panel, the form on paper. */
+/** Split screen: the house in full swing on one side, the form on the other. */
 function AuthFrame({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <section className="relative flex flex-col justify-between overflow-hidden bg-night px-6 py-8 text-moon sm:px-10 lg:px-14 lg:py-12">
-        <div className="flex items-center gap-3">
-          <LineMark className="size-10" />
-          <span className="wide text-2xl font-bold">Nocturne</span>
+    <div className="grid min-h-dvh bg-velvet lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <section className="relative isolate flex min-h-72 flex-col justify-between overflow-hidden px-6 py-6 sm:px-10 lg:px-14 lg:py-10">
+        <div className="absolute inset-0 -z-10">
+          <img src={HOUSE_PHOTO.src} srcSet={HOUSE_PHOTO.srcSet} sizes="(min-width: 1024px) 56vw, 100vw" alt="" className="lights-down size-full object-cover" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-velvet via-velvet/40 to-velvet/50" />
+          <div aria-hidden className="absolute inset-0 hidden bg-gradient-to-r from-transparent via-transparent to-velvet lg:block" />
         </div>
-        <NightMap className="mx-auto my-6 hidden w-full max-w-md lg:block" />
-        <div>
-          <p className="wide max-w-[18ch] text-3xl font-bold leading-[1.05] sm:text-5xl">
-            Every night out in town, on one map.
+        <Wordmark />
+        <div className="rise mt-24">
+          <p className="display max-w-[13ch] text-5xl leading-[0.98] sm:text-7xl">Good seats go first.</p>
+          <p className="mt-4 max-w-[42ch] text-cream/85">
+            Concerts, talks, matches, plays, workshops and festivals across the city, booked in a minute and cancellable until the doors open.
           </p>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-moon/80" aria-label="What you can book">
+          <ul className="mt-6 flex flex-wrap gap-2" aria-label="What you can book">
             {CATEGORIES.map((c) => (
-              <li key={c} className="flex items-center gap-2">
-                <span aria-hidden className="h-1.5 w-5 rounded-full" style={{ background: LINES[c].line }} />
+              <li key={c} className="flex items-center gap-2 rounded-full bg-velvet/60 px-3 py-1 text-sm ring-1 ring-cream/10 backdrop-blur">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: LINES[c].colour }} />
                 {LINES[c].label}
               </li>
             ))}
@@ -39,9 +41,9 @@ function AuthFrame({ title, intro, children }: { title: string; intro: ReactNode
       </section>
 
       <section className="flex items-center px-6 py-12 sm:px-10 lg:px-16">
-        <div className="w-full max-w-md">
-          <h1 className="wide text-4xl font-bold">{title}</h1>
-          <div className="mt-3 text-ink-soft">{intro}</div>
+        <div className="pop-in w-full max-w-md">
+          <h1 className="display text-5xl">{title}</h1>
+          <div className="mt-3 text-haze">{intro}</div>
           {children}
         </div>
       </section>
@@ -70,7 +72,7 @@ export function SignInPage() {
       intro={
         <>
           New here?{" "}
-          <Link href="/join" className="font-semibold text-ink underline decoration-2 underline-offset-4">
+          <Link href="/join" className="font-semibold text-footlight underline decoration-footlight/40 underline-offset-4 hover:decoration-footlight">
             Create an account
           </Link>
         </>
@@ -87,11 +89,11 @@ export function SignInPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         {attempt.error && (
-          <p role="alert" className="rounded-xl bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
+          <p role="alert" className="rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
             {attempt.error.message}
           </p>
         )}
-        <Button type="submit" busy={attempt.isPending} className="w-full">
+        <Button type="submit" busy={attempt.isPending} className="min-h-13 w-full text-lg">
           Sign in
         </Button>
       </form>
@@ -119,7 +121,7 @@ export function JoinPage() {
       intro={
         <>
           Already booked with us?{" "}
-          <Link href="/sign-in" className="font-semibold text-ink underline decoration-2 underline-offset-4">
+          <Link href="/sign-in" className="font-semibold text-footlight underline decoration-footlight/40 underline-offset-4 hover:decoration-footlight">
             Sign in
           </Link>
         </>
@@ -139,11 +141,11 @@ export function JoinPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         {general && (
-          <p role="alert" className="rounded-xl bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
+          <p role="alert" className="rounded-2xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm font-medium text-bad">
             {general}
           </p>
         )}
-        <Button type="submit" busy={attempt.isPending} className="w-full">
+        <Button type="submit" busy={attempt.isPending} className="min-h-13 w-full text-lg">
           Create account
         </Button>
       </form>

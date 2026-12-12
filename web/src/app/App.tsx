@@ -71,7 +71,7 @@ export function App() {
           <Redirect to="/" replace />
         </Route>
       </Switch>
-      <Toaster position="bottom-center" toastOptions={{ className: "font-sans" }} />
+      <Toaster position="bottom-center" theme="dark" offset={96} toastOptions={{ className: "font-sans" }} />
     </QueryClientProvider>
   );
 }

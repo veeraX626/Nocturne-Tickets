@@ -1,9 +1,10 @@
-import { CaretDownIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { FadersHorizontalIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 
 import { LINES } from "@/lib/categories";
 import { CATEGORIES, type Category } from "@/lib/types";
+import { buttonBase, buttonStyles } from "@/ui/buttonStyles";
 import { Stepper } from "@/ui/Stepper";
 
 import { EMPTY_FILTERS, isEmpty, type Filters } from "./filters";
@@ -14,16 +15,17 @@ interface Props {
 }
 
 const inline =
-  "h-11 rounded-xl border-2 border-ink/15 bg-card px-3 text-base outline-none transition-colors focus:border-ink";
+  "h-11 rounded-xl border border-seam bg-velvet/60 px-3 text-base text-cream outline-none transition-colors placeholder:text-haze/60 hover:border-haze/50 focus:border-footlight";
 
 /**
- * Search reads as a sentence: pick lines, then "at [venue] between [date] and
- * [date], up to ₹[price]". Lines apply at once; the rest on "Search".
+ * The search deck. Type anything, tap categories (they apply at once), and
+ * open the sentence for the rest: "at [venue] between [date] and [date], up
+ * to ₹[price]".
  */
 export function FilterBar({ applied, onApply }: Props) {
   const [draft, setDraft] = useState(applied);
-  // On phones the sentence folds away unless one of its filters is in use.
-  const [unfolded, setUnfolded] = useState(Boolean(applied.venue || applied.from || applied.to || applied.maxPrice));
+  const narrowed = Boolean(applied.venue || applied.from || applied.to || applied.maxPrice);
+  const [unfolded, setUnfolded] = useState(narrowed);
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const toggle = (category: Category) => {
@@ -41,10 +43,10 @@ export function FilterBar({ applied, onApply }: Props) {
   };
 
   return (
-    <form onSubmit={submit} role="search" aria-label="Find events" className="mt-8 rounded-3xl bg-card p-5 shadow-[0_1px_0_var(--color-rule)] ring-1 ring-rule sm:p-7">
+    <form onSubmit={submit} role="search" aria-label="Find events" className="rounded-3xl border border-cream/10 bg-stalls/80 p-3 backdrop-blur-xl sm:p-4">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
-          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-soft" aria-hidden />
+          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-haze" aria-hidden />
           <label htmlFor="search-text" className="sr-only">
             Search events
           </label>
@@ -53,18 +55,29 @@ export function FilterBar({ applied, onApply }: Props) {
             type="search"
             value={draft.text}
             onChange={(e) => set("text", e.target.value)}
-            placeholder="Event, venue or code"
-            className={clsx(inline, "h-12 w-full pl-11 text-lg")}
+            placeholder="Search by event, venue or code"
+            className={clsx(inline, "h-13 w-full rounded-2xl pl-12 text-lg")}
           />
         </div>
-        <button type="submit" className="min-h-12 cursor-pointer rounded-full bg-night px-6 font-semibold text-moon hover:bg-night-raised">
+        <button
+          type="button"
+          aria-expanded={unfolded}
+          aria-controls="search-sentence"
+          onClick={() => setUnfolded((u) => !u)}
+          className={clsx(buttonBase, buttonStyles.quiet, "h-13 rounded-2xl px-4", unfolded && "border-cream/50")}
+        >
+          <FadersHorizontalIcon className="size-5" aria-hidden />
+          <span className="hidden sm:inline">Venue, dates and price</span>
+          <span className="sr-only sm:hidden">Venue, dates and price</span>
+        </button>
+        <button type="submit" className={clsx(buttonBase, buttonStyles.primary, "h-13 rounded-2xl px-6")}>
           Search
         </button>
       </div>
 
-      <fieldset className="mt-5">
-        <legend className="mb-2 text-sm font-medium text-ink-soft">Lines</legend>
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <fieldset className="mt-3">
+        <legend className="sr-only">Categories</legend>
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {CATEGORIES.map((category) => {
             const on = draft.categories.includes(category);
             const line = LINES[category];
@@ -75,49 +88,52 @@ export function FilterBar({ applied, onApply }: Props) {
                 aria-pressed={on}
                 onClick={() => toggle(category)}
                 className={clsx(
-                  "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border-2 py-1 pr-4 pl-2 text-sm font-semibold transition-colors",
-                  on ? "text-white" : "border-ink/10 bg-paper text-ink hover:border-ink/30",
+                  "press inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-full border px-4 text-sm font-medium",
+                  on ? "border-transparent text-velvet" : "border-seam bg-velvet/40 text-cream/90 hover:border-cream/40",
                 )}
-                style={on ? { background: line.ink, borderColor: line.ink } : undefined}
+                style={on ? { background: line.colour } : undefined}
               >
-                <span aria-hidden className="h-6 w-1.5 rounded-full" style={{ background: on ? "white" : line.line }} />
+                <span aria-hidden className="size-2 rounded-full" style={{ background: on ? "var(--color-velvet)" : line.colour }} />
                 {line.label}
               </button>
             );
           })}
+          {!isEmpty(applied) && (
+            <button
+              type="button"
+              onClick={() => onApply(EMPTY_FILTERS)}
+              className="press inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium text-footlight hover:text-footlight-hot"
+            >
+              <XIcon className="size-4" aria-hidden />
+              Clear filters
+            </button>
+          )}
         </div>
       </fieldset>
 
-      <button
-        type="button"
-        aria-expanded={unfolded}
-        aria-controls="search-sentence"
-        onClick={() => setUnfolded((u) => !u)}
-        className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold sm:hidden"
-      >
-        Venue, dates and price
-        <CaretDownIcon className={clsx("size-4 transition-transform", unfolded && "rotate-180")} aria-hidden />
-      </button>
       <div
         id="search-sentence"
-        className={clsx("mt-6 flex-wrap items-end gap-x-3 gap-y-4 text-lg leading-[2.75rem] sm:flex", unfolded ? "flex" : "hidden")}
+        className={clsx(
+          "mt-3 flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border border-seam bg-velvet/40 px-4 py-4 text-lg",
+          unfolded ? "flex" : "hidden",
+        )}
       >
-        <span className="text-ink-soft">At</span>
+        <span className="text-haze">At</span>
         <label className="sr-only" htmlFor="search-venue">
           Venue
         </label>
         <input id="search-venue" value={draft.venue} onChange={(e) => set("venue", e.target.value)} placeholder="any venue" className={clsx(inline, "w-48")} />
-        <span className="text-ink-soft">between</span>
+        <span className="text-haze">between</span>
         <label className="sr-only" htmlFor="search-from">
           From date
         </label>
         <input id="search-from" type="date" value={draft.from} onChange={(e) => set("from", e.target.value)} className={inline} />
-        <span className="text-ink-soft">and</span>
+        <span className="text-haze">and</span>
         <label className="sr-only" htmlFor="search-to">
           To date
         </label>
         <input id="search-to" type="date" value={draft.to} min={draft.from || undefined} onChange={(e) => set("to", e.target.value)} className={inline} />
-        <span className="text-ink-soft">up to</span>
+        <span className="text-haze">up to</span>
         <Stepper
           label="Highest price"
           noun="highest price"
@@ -132,17 +148,6 @@ export function FilterBar({ applied, onApply }: Props) {
           onChange={(v) => set("maxPrice", v)}
         />
       </div>
-
-      {!isEmpty(applied) && (
-        <button
-          type="button"
-          onClick={() => onApply(EMPTY_FILTERS)}
-          className="mt-5 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-2 font-semibold text-ink underline decoration-2 underline-offset-4"
-        >
-          <XIcon className="size-4" aria-hidden />
-          Clear filters
-        </button>
-      )}
     </form>
   );
 }
