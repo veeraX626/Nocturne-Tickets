@@ -28,7 +28,7 @@ ADMIN_EMAIL = "host@nocturne.app"
 ADMIN_PASSWORD = "Backstage#2026"
 
 
-EXTERNAL_DB = os.environ.get("NOCTURNE_TEST_DATABASE_URL")
+EXTERNAL_DB = os.environ.get("NOCTURNE_TEST_DATABASE_URL") or None
 
 
 def _wipe(url: str) -> None:

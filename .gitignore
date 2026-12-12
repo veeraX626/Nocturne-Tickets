@@ -25,3 +25,5 @@ web/coverage/
 .idea/
 Thumbs.db
 .DS_Store
+api/pytest-report.xml
+web/vitest-report.xml
