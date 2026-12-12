@@ -8,6 +8,7 @@ import helmet from "helmet";
 
 import type { Container } from "../container.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { authRoutes } from "./routes/auth.js";
 import { healthRoutes } from "./routes/health.js";
 
 function trustProxySetting(raw: string): boolean | number | string {
@@ -42,6 +43,7 @@ export function createApp(container: Container): Express {
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api", healthRoutes(container.pool));
+  app.use("/api/auth", authRoutes(container.auth));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -7,11 +7,21 @@ import type pg from "pg";
 import type { Config } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { SystemClock, type Clock } from "./domain/clock.js";
+import type { UnitOfWork } from "./repositories/ports.js";
+import { PgUnitOfWork } from "./repositories/pg/unit-of-work.js";
+import { LoginThrottle } from "./security/login-throttle.js";
+import { BcryptPasswordHasher, type PasswordHasher } from "./security/password-hasher.js";
+import { JwtTokenService, type TokenService } from "./security/token-service.js";
+import { AuthService } from "./services/auth-service.js";
 
 export interface Container {
   config: Config;
   pool: pg.Pool;
   clock: Clock;
+  uow: UnitOfWork;
+  hasher: PasswordHasher;
+  tokens: TokenService;
+  auth: AuthService;
   close(): Promise<void>;
 }
 
@@ -23,10 +33,20 @@ export interface Overrides {
 export function buildContainer(config: Config, overrides: Overrides = {}): Container {
   const pool = createPool(config.databaseUrl);
   const clock = overrides.clock ?? new SystemClock();
+  const uow = new PgUnitOfWork(pool);
+  const hasher = new BcryptPasswordHasher(config.bcryptRounds);
+  const tokens = new JwtTokenService(config.jwt.secret, config.jwt.expiresInSeconds, clock);
+  const throttle = new LoginThrottle(uow.repos.loginFailures, clock, config.login.attempts, config.login.windowSeconds);
+  const auth = new AuthService(uow, hasher, tokens, throttle);
+
   return {
     config,
     pool,
     clock,
+    uow,
+    hasher,
+    tokens,
+    auth,
     close: () => pool.end(),
   };
 }
