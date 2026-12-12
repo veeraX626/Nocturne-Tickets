@@ -16,6 +16,9 @@ from fastapi.testclient import TestClient
 from nocturne.config import Settings
 from nocturne.main import create_app
 
+ADMIN_EMAIL = "host@nocturne.test"
+ADMIN_PASSWORD = "Backstage#2026"
+
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
@@ -25,6 +28,9 @@ def settings(tmp_path: Path) -> Settings:
         schema_mode="create",
         bcrypt_rounds=4,
         seed_demo=False,
+        admin_email=ADMIN_EMAIL,
+        admin_password=ADMIN_PASSWORD,
+        admin_name="House Manager",
     )
 
 
