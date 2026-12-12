@@ -24,6 +24,13 @@ class StartsInThePast(InvalidRequest):
     slug = "starts-in-the-past"
 
 
+def _columns(draft: EventDraft) -> dict[str, object]:
+    """The draft's descriptive fields as plain column values (enums as their strings)."""
+    fields = draft.model_dump(exclude={"seats_available"})
+    fields["category"] = draft.category.value
+    return fields
+
+
 def live_events() -> Select[Event]:
     """Events that have not been withdrawn."""
     return select(Event).where(Event.withdrawn_at.is_(None))
@@ -64,7 +71,7 @@ class CatalogueService:
         self._refuse_past_start(draft.starts_at)
         self._refuse_taken_code(draft.code)
         event = Event(
-            **draft.model_dump(exclude={"seats_available"}),
+            **_columns(draft),
             seats_available=draft.seats_available,
             capacity=draft.seats_available,
         )
@@ -79,7 +86,7 @@ class CatalogueService:
         if draft.starts_at != event.starts_at:
             self._refuse_past_start(draft.starts_at)
         self._refuse_taken_code(draft.code, other_than=event.id)
-        for field, value in draft.model_dump(exclude={"seats_available"}).items():
+        for field, value in _columns(draft).items():
             setattr(event, field, value)
         self._commit(draft.code)
         return event

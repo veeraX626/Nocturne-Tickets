@@ -69,7 +69,7 @@ class BookingService:
             tickets=tickets,
             unit_price=event.price,
             total_price=event.price * tickets,
-            status=BookingStatus.CONFIRMED,
+            status=BookingStatus.CONFIRMED.value,
             booked_at=now,
         )
         self._session.add(booking)
@@ -100,8 +100,8 @@ class BookingService:
 
         flipped = self._session.execute(
             update(Booking)
-            .where(Booking.id == booking.id, Booking.status == BookingStatus.CONFIRMED)
-            .values(status=BookingStatus.CANCELLED, cancelled_at=now)
+            .where(Booking.id == booking.id, Booking.status == BookingStatus.CONFIRMED.value)
+            .values(status=BookingStatus.CANCELLED.value, cancelled_at=now)
             .execution_options(synchronize_session="fetch")
         )
         if flipped.rowcount != 1:  # type: ignore[attr-defined]
@@ -126,7 +126,7 @@ def void_bookings(session: Session, event: Event) -> None:
     """When an event is withdrawn, its confirmed bookings are cancelled with it."""
     session.execute(
         update(Booking)
-        .where(Booking.event_id == event.id, Booking.status == BookingStatus.CONFIRMED)
-        .values(status=BookingStatus.CANCELLED, cancelled_at=utcnow())
+        .where(Booking.event_id == event.id, Booking.status == BookingStatus.CONFIRMED.value)
+        .values(status=BookingStatus.CANCELLED.value, cancelled_at=utcnow())
         .execution_options(synchronize_session="fetch")
     )

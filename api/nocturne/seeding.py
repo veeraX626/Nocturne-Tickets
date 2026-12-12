@@ -174,7 +174,7 @@ def seed_demo_programme(session: Session) -> int:
                 code=item.code,
                 name=item.name,
                 venue=item.venue,
-                category=item.category,
+                category=item.category.value,
                 description=item.description,
                 starts_at=_start(item, today),
                 price=Decimal(item.price),

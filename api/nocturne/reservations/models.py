@@ -41,7 +41,7 @@ class Booking(Base):
     # Snapshot of the price when booked; later price changes do not touch it.
     unit_price: Mapped[Decimal] = mapped_column(Money())
     total_price: Mapped[Decimal] = mapped_column(Money())
-    status: Mapped[str] = mapped_column(String(10), default=BookingStatus.CONFIRMED)
+    status: Mapped[str] = mapped_column(String(10), default=BookingStatus.CONFIRMED.value)
     booked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
