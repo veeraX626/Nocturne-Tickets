@@ -152,7 +152,7 @@ function AccountCard({ upcomingTickets }: { upcomingTickets: number }) {
         <p className="truncate font-semibold">{user.full_name}</p>
         <p className="truncate text-sm text-haze">{user.email}</p>
       </div>
-      <p className="ml-auto border-l border-seam pl-4 text-right text-sm text-haze">
+      <p className="ml-auto shrink-0 border-l border-seam pl-4 text-right text-sm whitespace-nowrap text-haze">
         <span className="display tabular block text-3xl text-cream">{upcomingTickets}</span>
         {upcomingTickets === 1 ? "ticket held" : "tickets held"}
       </p>
