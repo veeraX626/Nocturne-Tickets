@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from nocturne.catalogue.models import Event
 from nocturne.catalogue.schemas import EventDraft
+from nocturne.catalogue.search import SearchCriteria
 from nocturne.problems import Conflict, InvalidRequest, NotFound
 
 
@@ -43,6 +44,11 @@ class CatalogueService:
         query = live_events().order_by(Event.starts_at, Event.id)
         if not include_past:
             query = query.where(Event.starts_at > datetime.now(UTC))
+        return self._session.scalars(query).all()
+
+    def search(self, criteria: SearchCriteria) -> Sequence[Event]:
+        upcoming = live_events().where(Event.starts_at > datetime.now(UTC))
+        query = criteria.narrow(upcoming).order_by(Event.starts_at, Event.id)
         return self._session.scalars(query).all()
 
     # -- writing --------------------------------------------------------------

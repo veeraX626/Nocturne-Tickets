@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response, status
 
 from nocturne.catalogue.schemas import EventDraft, EventView
+from nocturne.catalogue.search import SearchCriteria
 from nocturne.catalogue.service import CatalogueService
 from nocturne.deps import Admin, Caller, DbSession
 
@@ -14,6 +17,14 @@ def list_upcoming(db: DbSession, caller: Caller, include_past: bool = False) -> 
     """Upcoming events, soonest first. Admins may ask for past ones too."""
     events = CatalogueService(db).programme(include_past=include_past and caller.is_admin)
     return [EventView.model_validate(event) for event in events]
+
+
+@router.get("/search")
+def search(
+    criteria: Annotated[SearchCriteria, Query()], db: DbSession, _caller: Caller
+) -> list[EventView]:
+    """Search upcoming events. Declared before ``/{event_id}`` so "search" is not an id."""
+    return [EventView.model_validate(event) for event in CatalogueService(db).search(criteria)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
