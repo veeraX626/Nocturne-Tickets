@@ -8,7 +8,7 @@ import { LINES } from "@/lib/categories";
 import { HOUSE_PHOTO } from "@/lib/covers";
 import { CATEGORIES } from "@/lib/types";
 import { Button } from "@/ui/Button";
-import { TextField } from "@/ui/Field";
+import { PasswordField, TextField } from "@/ui/Field";
 import { Wordmark } from "@/ui/Mark";
 
 import { useSession } from "./store";
@@ -80,9 +80,8 @@ export function SignInPage() {
     >
       <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="current-password"
           required
           value={password}
@@ -130,9 +129,8 @@ export function JoinPage() {
       <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
         <TextField label="Your name" autoComplete="name" required value={name} error={fieldErrors.full_name} onChange={(e) => setName(e.target.value)} />
         <TextField label="Email" type="email" autoComplete="email" required value={email} error={fieldErrors.email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           required
           value={password}

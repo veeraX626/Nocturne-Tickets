@@ -34,6 +34,7 @@ class TestLoginThrottle:
         assert response.status_code == 429
         assert response.json()["type"] == "urn:nocturne:problem:too-many-attempts"
         assert int(response.headers["Retry-After"]) > 0
+        assert response.json()["detail"].endswith("Try again in 15 minutes.")
 
     def test_counts_attempts_per_account_whatever_the_case_of_the_email(
         self, strict_client

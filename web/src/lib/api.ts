@@ -1,7 +1,7 @@
 import { useSession } from "@/features/session/store";
 
 import { createHttp } from "./http";
-import type { Booking, EventDraft, EventItem, SessionPayload } from "./types";
+import type { Booking, BookingPage, EventDraft, EventItem, SessionPayload } from "./types";
 
 const http = createHttp({
   token: () => useSession.getState().liveToken(),
@@ -25,4 +25,6 @@ export const api = {
   book: (eventId: number, tickets: number) => http.post<Booking>(`/events/${eventId}/book`, { tickets }),
   myBookings: () => http.get<Booking[]>("/bookings/me"),
   cancel: (bookingId: number) => http.post<Booking>(`/bookings/${bookingId}/cancel`),
+  /** Admins: every booking, filtered and paged. */
+  bookingOverview: (query: URLSearchParams) => http.get<BookingPage>("/bookings", query),
 };

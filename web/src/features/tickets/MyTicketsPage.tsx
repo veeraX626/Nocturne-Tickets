@@ -15,7 +15,10 @@ import { buttonBase, buttonStyles } from "@/ui/buttonStyles";
 import { CategoryChip } from "@/ui/CategoryChip";
 import { CoverImage } from "@/ui/CoverImage";
 import { Perforation } from "@/ui/Perforation";
+import { useSession } from "@/features/session/store";
 import { ErrorPanel, LoadingRows } from "@/ui/States";
+import { tabId } from "@/ui/tabId";
+import { Tabs } from "@/ui/Tabs";
 
 const tickets = (n: number) => `${n} ${n === 1 ? "ticket" : "tickets"}`;
 
@@ -113,21 +116,91 @@ function Pass({ booking }: { booking: Booking }) {
   );
 }
 
+type Shelf = "all" | "upcoming" | "past" | "cancelled";
+
+/** Which shelf a booking sits on. A confirmed booking that can no longer be cancelled has started. */
+function shelfOf(booking: Booking): Exclude<Shelf, "all"> {
+  if (booking.status === "cancelled") return "cancelled";
+  return booking.cancellable ? "upcoming" : "past";
+}
+
+const EMPTY_SHELF: Record<Exclude<Shelf, "all">, string> = {
+  upcoming: "Nothing coming up. Anything you book next lands here.",
+  past: "No past events yet.",
+  cancelled: "No cancelled bookings.",
+};
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+/** The signed-in guest and what they hold. */
+function AccountCard({ upcomingTickets }: { upcomingTickets: number }) {
+  const user = useSession((s) => s.user);
+  if (!user) return null;
+  return (
+    <section aria-label="Your account" className="flex items-center gap-4 rounded-3xl bg-stalls px-5 py-4 ring-1 ring-seam">
+      <span aria-hidden className="display grid size-12 shrink-0 place-items-center rounded-full bg-footlight text-xl text-[#24130A]">
+        {initials(user.full_name)}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-semibold">{user.full_name}</p>
+        <p className="truncate text-sm text-haze">{user.email}</p>
+      </div>
+      <p className="ml-auto border-l border-seam pl-4 text-right text-sm text-haze">
+        <span className="display tabular block text-3xl text-cream">{upcomingTickets}</span>
+        {upcomingTickets === 1 ? "ticket held" : "tickets held"}
+      </p>
+    </section>
+  );
+}
+
 export function MyTicketsPage() {
   const bookings = useQuery({ queryKey: ["bookings"], queryFn: api.myBookings });
+  const [shelf, setShelf] = useState<Shelf>("all");
   const list = bookings.data ?? [];
   const live = list.filter((b) => b.cancellable);
+  const count = (s: Exclude<Shelf, "all">) => list.filter((b) => shelfOf(b) === s).length;
+  const shown = shelf === "all" ? list : list.filter((b) => shelfOf(b) === shelf);
 
   return (
     <div className="page max-w-6xl pt-28 sm:pt-32">
-      <h1 className="display text-5xl sm:text-7xl">My tickets</h1>
-      <p className="mt-3 text-lg text-haze">
-        {list.length === 0
-          ? "Bookings you make appear here with their reference."
-          : `${live.length} coming up. You can cancel any booking until its event starts.`}
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <h1 className="display text-5xl sm:text-7xl">My tickets</h1>
+          <p className="mt-3 text-lg text-haze">
+            {list.length === 0
+              ? "Bookings you make appear here with their reference."
+              : `${live.length} coming up. You can cancel any booking until its event starts.`}
+          </p>
+        </div>
+        <AccountCard upcomingTickets={live.reduce((sum, b) => sum + b.tickets, 0)} />
+      </div>
 
-      <div className="mt-12">
+      {list.length > 0 && (
+        <div className="mt-10">
+          <Tabs<Shelf>
+            label="Show bookings"
+            idBase="shelf"
+            panelId="shelf-panel"
+            value={shelf}
+            onChange={setShelf}
+            options={[
+              { value: "all", label: "All", count: list.length },
+              { value: "upcoming", label: "Upcoming", count: count("upcoming") },
+              { value: "past", label: "Past", count: count("past") },
+              { value: "cancelled", label: "Cancelled", count: count("cancelled") },
+            ]}
+          />
+        </div>
+      )}
+
+      <div className={list.length > 0 ? "mt-8" : "mt-12"}>
         {bookings.isPending ? (
           <LoadingRows rows={2} />
         ) : bookings.isError ? (
@@ -142,13 +215,19 @@ export function MyTicketsPage() {
             </Link>
           </div>
         ) : (
-          <ul className="space-y-5">
-            {list.map((booking) => (
-              <li key={booking.id}>
-                <Pass booking={booking} />
-              </li>
-            ))}
-          </ul>
+          <div id="shelf-panel" role="tabpanel" aria-labelledby={tabId("shelf", shelf)}>
+            {shown.length === 0 && shelf !== "all" ? (
+              <p className="rounded-3xl border border-dashed border-seam px-6 py-12 text-center text-haze">{EMPTY_SHELF[shelf]}</p>
+            ) : (
+              <ul className="space-y-5">
+                {shown.map((booking) => (
+                  <li key={booking.id}>
+                    <Pass booking={booking} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -54,7 +54,7 @@ describe("signing in and out", () => {
     server.use(
       http.post("/api/auth/login", () =>
         HttpResponse.json(
-          { type: "urn:nocturne:problem:too-many-attempts", title: "", status: 429, detail: "Too many sign-in attempts for this account. Try again in 840 seconds.", retry_after: 840 },
+          { type: "urn:nocturne:problem:too-many-attempts", title: "", status: 429, detail: "Too many sign-in attempts for this account. Try again in 14 minutes.", retry_after: 840 },
           { status: 429, headers: { "content-type": "application/problem+json", "retry-after": "840" } },
         ),
       ),

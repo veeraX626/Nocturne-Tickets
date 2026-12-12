@@ -51,8 +51,10 @@ def login(
     key = f"{client}|{str(payload.email).lower()}"
     wait = throttle.retry_after(key)
     if wait is not None:
+        minutes = -(-wait // 60)
+        unit = "minute" if minutes == 1 else "minutes"
         raise TooManyAttempts(
-            f"Too many sign-in attempts for this account. Try again in {wait} seconds.",
+            f"Too many sign-in attempts for this account. Try again in {minutes} {unit}.",
             retry_after=wait,
         )
     try:
