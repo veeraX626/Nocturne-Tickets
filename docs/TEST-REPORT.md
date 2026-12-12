@@ -16,9 +16,9 @@ Generated on 12 December 2026 from the commit that added this file. Full outputs
 | --- | --- | --- |
 | `test_service_shell.py` | 4 | health probe with a database round-trip, problem+json for unknown routes and malformed JSON, security headers |
 | `test_accounts.py` | 18 | registration, case-insensitive unique emails, validation, sign-in, same answer for wrong password and unknown email, expired / tampered / orphaned tokens, house admin created and rotated from configuration |
-| `test_catalogue.py` | 30 | admin-only create / replace / delete, unique codes ignoring case, field validation, no events in the past, upcoming-only listing, soft delete freeing the code |
+| `test_catalogue.py` | 33 | admin-only create / replace / delete, unique codes ignoring case, field validation, no events in the past, upcoming-only listing, soft delete freeing the code |
 | `test_search.py` | 17 | name, venue, one or more categories, date ranges (bare dates cover the day), inclusive price range, free text, combinations, backwards ranges, past and deleted events excluded |
-| `test_reservations.py` | 39 | booking arithmetic and price snapshot, whole-number ticket counts, not more than seats left, sold out, started events, 8 concurrent guests for 5 seats never oversell, add seats, my bookings, owner-only single cancellation before the start, withdrawn events cancel their bookings |
+| `test_reservations.py` | 36 | booking arithmetic and price snapshot, whole-number ticket counts, not more than seats left, sold out, started events, 8 concurrent guests for 5 seats never oversell, add seats, my bookings, owner-only single cancellation before the start, withdrawn events cancel their bookings |
 | `test_schema_and_seed.py` | 5 | Alembic migrations match the models with zero drift, run twice safely, serve the whole flow; the demo programme loads once |
 
 ## What the web suite covers
