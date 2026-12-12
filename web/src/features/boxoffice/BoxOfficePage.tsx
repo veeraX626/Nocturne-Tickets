@@ -148,7 +148,7 @@ function Figures({ events, now }: { events: EventItem[]; now: number }) {
     ["Seats sold", sold.toLocaleString("en-IN")],
     ["Seats on sale", onSale.toLocaleString("en-IN")],
     ["Sold out", String(soldOut)],
-    ["Confirmed bookings", confirmed.data ? confirmed.data.total.toLocaleString("en-IN") : "–"],
+    ["Confirmed bookings", confirmed.data ? confirmed.data.total.toLocaleString("en-IN") : "â€“"],
   ];
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-seam ring-1 ring-seam sm:grid-cols-3 lg:grid-cols-5">
