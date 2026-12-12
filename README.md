@@ -2,7 +2,7 @@
 
 **An evening programme you can book from.** Nocturne lists upcoming concerts, conferences, matches, plays, workshops and festivals, lets people book seats in a couple of taps, and gives the box-office team the tools to run the programme.
 
-Each kind of event is a coloured line on a night-bus map: the programme reads as a timetable, each event is a station on its line, and search is a sentence you fill in.
+The look is *house lights down*: the auditorium a minute before curtain. A velvet-dark house, cream programme type, one warm footlight colour for the action, and every event shown with a photograph of its kind. The next event you can still book opens the page with a live countdown, and a confirmed booking prints a paper ticket with a tear-off stub.
 
 ![What's on](docs/screenshots/02-whats-on.png)
 
@@ -11,7 +11,7 @@ Each kind of event is a coloured line on a night-bus map: the programme reads as
 | API | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, PyJWT, bcrypt |
 | Database | SQLite file for local development, PostgreSQL 17 in Docker and CI |
 | Web | React 19, TypeScript, Tailwind CSS 4, Vite, wouter, TanStack Query, Zustand |
-| Tests | pytest (113 tests, 97.6% coverage), Vitest + Testing Library + MSW (66 tests, 94% lines) |
+| Tests | pytest (113 tests, 97.6% coverage), Vitest + Testing Library + MSW (74 tests, 95% lines) |
 | Delivery | Docker images, Caddy, Docker Compose, GitHub Actions |
 
 ## Contents
@@ -32,8 +32,8 @@ Each kind of event is a coloured line on a night-bus map: the programme reads as
 **As a guest**
 
 - Create an account or sign in. The session survives a reload and ends cleanly when the token expires.
-- See what's on, grouped by day, soonest first, with the seats left on each event.
-- Narrow it down: pick one or more lines (categories), type a name, venue or code, and fill in "at [venue] between [date] and [date], up to ₹[price]". Filters live in the address bar, so a search can be shared as a link.
+- See what's on: the next bookable event full width with a countdown to the doors, then photo cards by month, soonest first, each with its date, price and seats left.
+- Narrow it down: pick one or more categories, type a name, venue or code, and fill in "at [venue] between [date] and [date], up to ₹[price]". Filters live in the address bar, so a search can be shared as a link.
 - Book: choose how many tickets with the **−** and **+** buttons, see the total before confirming ("Booking fee: None"), and get a reference such as `K7QF-2MXD`. **Book** switches to **Sold out** or **Started** (at the exact minute the event starts) and is disabled.
 - My tickets: every booking with its reference and status. **Cancel booking** asks for confirmation in place, and only appears while cancelling is still allowed.
 
@@ -131,10 +131,10 @@ api/nocturne/
   migrations/     Alembic environment and versions
   seeding.py      the demo programme
 web/src/
-  app/            routes and the shell (night panel navigation)
+  app/            routes and the shell (glass top bar, tab bar on phones)
   features/       session, programme, booking, tickets, boxoffice
   lib/            HTTP client, API calls, money, dates, categories, types
-  ui/             Stepper (− / +), fields, buttons, sheet, modal, night map
+  ui/             Stepper (− / +), fields, buttons, sheet, modal, cover photo, ticket perforation, barcode
   test/           MSW fake API, fixtures, render helper
 ```
 
@@ -198,7 +198,7 @@ Validation failures are `422` with an `errors` list of `{field, message}`, which
 
 ```bash
 cd api && pytest --cov          # 113 tests, 97.6% coverage, floor 90%
-cd web && npm run coverage      # 66 tests, 94% lines
+cd web && npm run coverage      # 74 tests, 95% lines
 ```
 
 The full report, with what each file covers, is in **[docs/TEST-REPORT.md](docs/TEST-REPORT.md)**.
@@ -225,13 +225,18 @@ JUnit and coverage reports are uploaded as build artifacts.
 - **Problem details for every error**, with a stable `type` the web app can branch on and the server's own sentence it can show.
 - **One booking holds up to 20 tickets.** The stepper stops there; larger groups book twice. The API's limit is the seats left.
 - **No spinner arrows.** Every number the user adjusts has explicit − and + buttons.
+- **Photographs without an image field.** Events carry no image, so `web/src/lib/covers.ts` gives each a photograph of its category: a fixed one for the demo programme and a stable pick for anything the box office adds. They are licensed Wikimedia Commons photographs, credited on `/covers/credits.html` and in `web/public/covers/credits.json`; swap in the organiser's own photographs there.
 
 ## Screenshots
 
+![What's on, opening on the next event with a live countdown](docs/screenshots/02-whats-on.png)
+
 | | |
 | --- | --- |
-| **Sign in**<br>![Sign in](docs/screenshots/01-sign-in.png) | **Search as a sentence**<br>![Search](docs/screenshots/03-search-sentence.png) |
-| **Booking sheet**<br>![Booking sheet](docs/screenshots/04-booking-sheet.png) | **Booked, with a reference**<br>![Booked](docs/screenshots/05-booking-confirmed.png) |
-| **My tickets: cancel in place**<br>![My tickets](docs/screenshots/06-my-tickets-cancel.png) | **Box office**<br>![Box office](docs/screenshots/07-box-office.png) |
-| **New event**<br>![New event](docs/screenshots/08-new-event.png) | **Add seats**<br>![Add seats](docs/screenshots/09-add-seats.png) |
-| **On a phone**<br><img src="docs/screenshots/10-phone.png" width="300" alt="Nocturne on a phone"> | |
+| **The programme, by month**<br>![Programme](docs/screenshots/03-programme.png) | **Search and filters**<br>![Search](docs/screenshots/04-search.png) |
+| **Booking sheet with − / +**<br>![Booking sheet](docs/screenshots/05-booking-sheet.png) | **The ticket, issued**<br>![Ticket issued](docs/screenshots/06-ticket-issued.png) |
+| **My tickets: cancel in place**<br>![My tickets](docs/screenshots/07-my-tickets.png) | **Sign in**<br>![Sign in](docs/screenshots/01-sign-in.png) |
+| **Box office**<br>![Box office](docs/screenshots/08-box-office.png) | **New event**<br>![New event](docs/screenshots/09-new-event.png) |
+| **Add seats**<br>![Add seats](docs/screenshots/10-add-seats.png) | **On a phone**<br><img src="docs/screenshots/11-phone.png" width="260" alt="Nocturne on a phone"> <img src="docs/screenshots/12-phone-cards.png" width="260" alt="Event cards on a phone"> |
+
+Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full credits](web/public/covers/credits.json)).

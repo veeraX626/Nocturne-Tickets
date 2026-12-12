@@ -8,7 +8,7 @@ Generated on 12 December 2026 from the commit that added this file. Full outputs
 | --- | --- | --- | --- | --- |
 | API (`api/`) | pytest 9, on a SQLite file per test | 113 | all passed | 97.6% statements and branches combined (floor: 90%) |
 | API (`api/`) in CI | same suite on PostgreSQL 17 | 113 | run by the `api (postgres)` job | |
-| Web (`web/`) | Vitest 5 + Testing Library + MSW | 66 | all passed | 94.1% lines, 89.1% branches, 90.7% functions |
+| Web (`web/`) | Vitest 5 + Testing Library + MSW | 74 | all passed | 94.7% lines, 89.4% branches, 91.4% functions |
 
 ## What the API suite covers
 
@@ -26,9 +26,11 @@ Generated on 12 December 2026 from the commit that added this file. Full outputs
 | File | Tests | Covers |
 | --- | --- | --- |
 | `lib/money.test.ts` | 5 | rupee formatting with Indian grouping, "Free", paise-exact totals |
+| `lib/countdown.test.ts` | 3 | days, hours, minutes and seconds to the doors; stops at zero |
+| `lib/covers.test.ts` | 3 | a fixed photograph for demo events, a stable pick by category for new ones |
 | `lib/http.test.ts` | 10 | bearer token, query strings, JSON bodies, 204, problem documents to `ProblemError`, field errors, session expiry, network failure |
 | `features/booking/rules.test.ts` | 13 | bookable / sold out / started, seat tone, − / + stepper bounds |
-| `features/programme/timeline.test.ts` | 3 | grouping by local day across a time-zone midnight, Today / Tomorrow labels |
+| `features/programme/timeline.test.ts` | 5 | grouping by local day and by month across a time-zone midnight, Today / Tomorrow labels |
 | `features/programme/filters.test.ts` | 6 | filters to and from the address bar, mapping to the search API |
 | `app/App.test.tsx` | 7 | sign in, join with field errors, sign out, expired session, admin-only routes |
 | `features/programme/ProgrammePage.test.tsx` | 11 | listing, Book disabled when sold out or started (live), filters, shared links, booking sheet with the stepper, server refusals |
