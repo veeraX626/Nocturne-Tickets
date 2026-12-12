@@ -5,7 +5,7 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import type { Account, Booking, EventDraft, EventItem, Guest, Payment } from "@/lib/types";
+import type { Account, Booking, EventDraft, EventItem, Guest, NotificationItem, OutboxEmail, Payment } from "@/lib/types";
 
 import { anEvent, aPayment } from "./fixtures";
 
@@ -32,9 +32,13 @@ interface State {
   gateway: "sandbox" | "stripe";
   /** Payments the guest has paid on the hosted checkout page. */
   paidOnStripe: number[];
+  /** Notifications per account id, newest first. */
+  notifications: Record<number, NotificationItem[]>;
+  /** The email outbox, newest first, with bodies. */
+  emails: (OutboxEmail & { text_body: string; html_body: string })[];
 }
 
-export const db: State = { events: [], bookings: [], accounts: [], requests: [], keys: [], gateway: "sandbox", paidOnStripe: [] };
+export const db: State = { events: [], bookings: [], accounts: [], requests: [], keys: [], gateway: "sandbox", paidOnStripe: [], notifications: {}, emails: [] };
 
 export function resetDb(events: EventItem[] = []) {
   db.events = events;
@@ -43,6 +47,8 @@ export function resetDb(events: EventItem[] = []) {
   db.keys = [];
   db.gateway = "sandbox";
   db.paidOnStripe = [];
+  db.notifications = {};
+  db.emails = [];
   db.accounts = [
     { ...GUEST, password: "opening-night" },
     { ...ADMIN, password: "Backstage#2026" },
@@ -50,6 +56,22 @@ export function resetDb(events: EventItem[] = []) {
 }
 
 const tokenFor = (account: Account) => `token-${account.id}`;
+
+let noteSerial = 1000;
+/** Give an account a notification, as the real API does when something happens to a booking. */
+export function notify(accountId: number, note: Partial<NotificationItem> & Pick<NotificationItem, "kind" | "title">) {
+  const item: NotificationItem = {
+    id: ++noteSerial,
+    body: "",
+    booking_id: null,
+    link: "/tickets",
+    read_at: null,
+    created_at: new Date().toISOString(),
+    ...note,
+  };
+  (db.notifications[accountId] ??= []).unshift(item);
+  return item;
+}
 
 function caller(request: Request): Account | undefined {
   const id = Number(request.headers.get("authorization")?.replace("Bearer token-", ""));
@@ -67,6 +89,66 @@ const upcoming = () =>
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 
 export const handlers = [
+  http.get("/api/notifications/unread-count", ({ request }) => {
+    const account = caller(request);
+    if (!account) return problem(401, "unauthenticated", "Sign in");
+    return HttpResponse.json({ unread: (db.notifications[account.id] ?? []).filter((n) => !n.read_at).length });
+  }),
+
+  http.get("/api/notifications", ({ request }) => {
+    const account = caller(request);
+    if (!account) return problem(401, "unauthenticated", "Sign in");
+    const params = new URL(request.url).searchParams;
+    const limit = Number(params.get("limit") ?? 20);
+    const before = params.get("before");
+    const all = db.notifications[account.id] ?? [];
+    const items = all.filter((n) => before === null || n.id < Number(before)).slice(0, limit);
+    return HttpResponse.json({ items, unread: all.filter((n) => !n.read_at).length });
+  }),
+
+  http.post("/api/notifications/read-all", ({ request }) => {
+    const account = caller(request);
+    if (!account) return problem(401, "unauthenticated", "Sign in");
+    for (const n of db.notifications[account.id] ?? []) n.read_at ??= new Date().toISOString();
+    return HttpResponse.json({ unread: 0 });
+  }),
+
+  http.post("/api/notifications/:id/read", ({ request, params }) => {
+    const account = caller(request);
+    const note = account && (db.notifications[account.id] ?? []).find((n) => n.id === Number(params.id));
+    if (!note) return problem(404, "not-found", "No such notification");
+    note.read_at ??= new Date().toISOString();
+    return HttpResponse.json(note);
+  }),
+
+  http.get("/api/emails", ({ request }) => {
+    if (!caller(request)?.is_admin) return problem(403, "forbidden", "Admins only.");
+    db.requests.push(new URL(request.url).search);
+    const params = new URL(request.url).searchParams;
+    const status = params.get("status");
+    const limit = Number(params.get("limit") ?? 25);
+    const offset = Number(params.get("offset") ?? 0);
+    const matching = db.emails.filter((e) => !status || e.status === status);
+    const items = matching.slice(offset, offset + limit).map(({ text_body: _t, html_body: _h, ...summary }) => summary);
+    return HttpResponse.json({ items, total: matching.length, limit, offset });
+  }),
+
+  http.get("/api/emails/:id", ({ request, params }) => {
+    if (!caller(request)?.is_admin) return problem(403, "forbidden", "Admins only.");
+    const email = db.emails.find((e) => e.id === Number(params.id));
+    return email ? HttpResponse.json(email) : problem(404, "not-found", "No such email");
+  }),
+
+  http.post("/api/emails/:id/retry", ({ request, params }) => {
+    if (!caller(request)?.is_admin) return problem(403, "forbidden", "Admins only.");
+    const email = db.emails.find((e) => e.id === Number(params.id));
+    if (!email) return problem(404, "not-found", "No such email");
+    if (email.status !== "failed") return problem(409, "email-not-failed", `Email ${email.id} is ${email.status}; only failed emails can be sent again.`);
+    Object.assign(email, { status: "queued", attempts: 0, last_error: null });
+    const { text_body: _t, html_body: _h, ...summary } = email;
+    return HttpResponse.json(summary);
+  }),
+
   http.post("/api/auth/login", async ({ request }) => {
     const { email, password } = (await request.json()) as { email: string; password: string };
     const account = db.accounts.find((a) => a.email === email.toLowerCase() && a.password === password);
@@ -147,6 +229,7 @@ export const handlers = [
       event: { id: event.id, code: event.code, name: event.name, venue: event.venue, category: event.category, starts_at: event.starts_at, withdrawn: false },
     };
     db.bookings.unshift(booking);
+    if (!priced) notify(account.id, { kind: "booking_confirmed", title: `Booking ${booking.reference} confirmed`, booking_id: booking.id });
     return HttpResponse.json(booking, { status: 201 });
   }),
 
@@ -191,6 +274,7 @@ export const handlers = [
     const succeed = (last4: string) => {
       Object.assign(payment, { status: "succeeded", card_brand: "visa", card_last4: last4, failure_message: null, next_action: null });
       Object.assign(booking, { status: "confirmed", hold_expires_at: null });
+      notify(GUEST.id, { kind: "booking_confirmed", title: `Booking ${booking.reference} confirmed`, booking_id: booking.id });
       return HttpResponse.json(booking);
     };
     if (body.otp !== undefined) {
