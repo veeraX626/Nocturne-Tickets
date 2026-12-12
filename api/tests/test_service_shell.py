@@ -1,6 +1,8 @@
 """The parts of the service every endpoint relies on: liveness and error shape."""
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 PROBLEM_JSON = "application/problem+json"
 
@@ -23,12 +25,21 @@ def test_unknown_route_is_a_problem_document(client: TestClient) -> None:
     assert body["type"] == "urn:nocturne:problem:not-found"
 
 
-def test_malformed_json_body_is_rejected_as_a_validation_problem(client: TestClient) -> None:
-    response = client.post(
-        "/api/auth/login",
-        content=b"{not json",
-        headers={"content-type": "application/json"},
-    )
+class _Echo(BaseModel):
+    word: str
+
+
+def test_malformed_json_body_is_rejected_as_a_validation_problem(app: FastAPI) -> None:
+    @app.post("/api/_echo")
+    def echo(payload: _Echo) -> _Echo:  # pragma: no cover - never reached
+        return payload
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/_echo",
+            content=b"{not json",
+            headers={"content-type": "application/json"},
+        )
 
     assert response.status_code == 422
     assert response.headers["content-type"].startswith(PROBLEM_JSON)
