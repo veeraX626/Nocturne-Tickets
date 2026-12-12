@@ -8,7 +8,12 @@
     "apps/web"
   ],
   "scripts": {
+    "db:migrate": "npm run db:migrate --workspace apps/api",
+    "db:seed": "npm run db:seed --workspace apps/api",
+    "dev:api": "npm run db:migrate --workspace apps/api && npm run dev --workspace apps/api",
     "dev:web": "npm run dev --workspace apps/web",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "npm run test --workspace apps/api",
     "test:web": "npm run test --workspace apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

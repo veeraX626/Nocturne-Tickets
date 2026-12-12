@@ -35,6 +35,8 @@ export interface EventRepository {
   insert(draft: EventDraft): Promise<Event>;
   updateDetails(id: number, draft: Omit<EventDraft, "seatsAvailable">, now: Date): Promise<Event | undefined>;
   withdraw(id: number, at: Date): Promise<void>;
+  /** Every event ever scheduled, withdrawn ones included. */
+  countAll(): Promise<number>;
   /** Atomically take seats from a live, not-started event with enough left; undefined if any check fails. */
   takeSeats(id: number, seats: number, now: Date): Promise<Event | undefined>;
   returnSeats(id: number, seats: number, now: Date): Promise<void>;

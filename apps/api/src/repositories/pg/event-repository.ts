@@ -159,6 +159,11 @@ export class PgEventRepository implements EventRepository {
     return rows[0] && toEvent(rows[0]);
   }
 
+  async countAll(): Promise<number> {
+    const { rows } = await this.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM events");
+    return rows[0]?.n ?? 0;
+  }
+
   async withdraw(id: number, at: Date): Promise<void> {
     await this.db.query("UPDATE events SET withdrawn_at = $2, updated_at = $2 WHERE id = $1", [id, at]);
   }
