@@ -120,6 +120,13 @@ describe("booking from the programme", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Book 3 tickets for ₹5,400" }));
 
+    // The seats are held while the guest pays.
+    expect(await within(sheet).findByRole("heading", { name: "Pay ₹5,400" })).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText("Card number"), "4242 4242 4242 4242");
+    await user.type(within(sheet).getByLabelText("Expiry (MM/YY)"), "12/30");
+    await user.type(within(sheet).getByLabelText("Security code"), "123");
+    await user.click(within(sheet).getByRole("button", { name: "Pay ₹5,400" }));
+
     expect(await within(sheet).findByText("K7QF-2MXD")).toBeInTheDocument();
     expect(within(sheet).getByText(/3 tickets booked/i)).toBeInTheDocument();
     expect(db.events[0]?.seats_available).toBe(2);

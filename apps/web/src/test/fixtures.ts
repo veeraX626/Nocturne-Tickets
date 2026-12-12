@@ -1,4 +1,4 @@
-import type { Booking, EventItem } from "@/lib/types";
+import type { Booking, EventItem, Payment } from "@/lib/types";
 
 let serial = 100;
 
@@ -31,6 +31,7 @@ export function aBooking(overrides: Partial<Booking> = {}): Booking {
     total_price: event.price * 2,
     status: "confirmed",
     booked_at: new Date().toISOString(),
+    hold_expires_at: null,
     cancelled_at: null,
     cancellable: true,
     event: {
@@ -42,6 +43,27 @@ export function aBooking(overrides: Partial<Booking> = {}): Booking {
       starts_at: event.starts_at,
       withdrawn: false,
     },
+    payment: null,
+    ...overrides,
+  };
+}
+
+/** A payment for a booking. Defaults to one waiting for a card in the sandbox. */
+export function aPayment(overrides: Partial<Payment> = {}): Payment {
+  serial += 1;
+  return {
+    id: serial,
+    status: "requires_payment",
+    gateway: "sandbox",
+    gateway_ref: `sbx_pi_${serial}`,
+    amount: 2500,
+    currency: "inr",
+    checkout_url: null,
+    card_brand: null,
+    card_last4: null,
+    failure_message: null,
+    refunded_amount: 0,
+    next_action: null,
     ...overrides,
   };
 }

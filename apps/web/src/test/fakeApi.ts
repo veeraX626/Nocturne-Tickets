@@ -5,9 +5,9 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import type { Account, Booking, EventDraft, EventItem, Guest } from "@/lib/types";
+import type { Account, Booking, EventDraft, EventItem, Guest, Payment } from "@/lib/types";
 
-import { anEvent } from "./fixtures";
+import { anEvent, aPayment } from "./fixtures";
 
 const problem = (status: number, slug: string, detail: string, extra: object = {}) =>
   HttpResponse.json(
@@ -26,14 +26,23 @@ interface State {
   bookings: Stored[];
   accounts: (Account & { password: string })[];
   requests: string[];
+  /** Idempotency-Key headers the app sent, in order. */
+  keys: string[];
+  /** Which gateway new payments use. */
+  gateway: "sandbox" | "stripe";
+  /** Payments the guest has paid on the hosted checkout page. */
+  paidOnStripe: number[];
 }
 
-export const db: State = { events: [], bookings: [], accounts: [], requests: [] };
+export const db: State = { events: [], bookings: [], accounts: [], requests: [], keys: [], gateway: "sandbox", paidOnStripe: [] };
 
 export function resetDb(events: EventItem[] = []) {
   db.events = events;
   db.bookings = [];
   db.requests = [];
+  db.keys = [];
+  db.gateway = "sandbox";
+  db.paidOnStripe = [];
   db.accounts = [
     { ...GUEST, password: "opening-night" },
     { ...ADMIN, password: "Backstage#2026" },
@@ -112,17 +121,29 @@ export const handlers = [
         seats_available: event.seats_available,
       });
     }
+    const key = request.headers.get("idempotency-key");
+    if (key) db.keys.push(key);
     event.seats_available -= tickets;
+    const priced = event.price > 0;
+    const payment: Payment | null = priced
+      ? aPayment({
+          gateway: db.gateway,
+          amount: event.price * tickets,
+          checkout_url: db.gateway === "stripe" ? "https://checkout.stripe.test/pay/cs_test_1" : null,
+        })
+      : null;
     const booking: Booking = {
       id: db.bookings.length + 500,
       reference: "K7QF-2MXD",
       tickets,
       unit_price: event.price,
       total_price: event.price * tickets,
-      status: "confirmed",
+      status: priced ? "pending" : "confirmed",
       booked_at: new Date().toISOString(),
+      hold_expires_at: priced ? new Date(Date.now() + 10 * 60_000).toISOString() : null,
       cancelled_at: null,
       cancellable: true,
+      payment,
       event: { id: event.id, code: event.code, name: event.name, venue: event.venue, category: event.category, starts_at: event.starts_at, withdrawn: false },
     };
     db.bookings.unshift(booking);
@@ -154,10 +175,62 @@ export const handlers = [
     return HttpResponse.json({ items: matching.slice(offset, offset + limit), total: matching.length, limit, offset });
   }),
 
+  http.post("/api/payments/:id/confirm", async ({ request, params }) => {
+    const booking = db.bookings.find((b) => b.payment?.id === Number(params.id));
+    if (!booking?.payment) return problem(404, "not-found", "No such payment");
+    const key = request.headers.get("idempotency-key");
+    if (key) db.keys.push(key);
+    const payment = booking.payment;
+    if (booking.hold_expires_at && new Date(booking.hold_expires_at) <= new Date()) {
+      booking.status = "expired";
+      booking.cancellable = false;
+      payment.status = "canceled";
+      return problem(409, "hold-expired", "Your seats were held for a limited time and that time is up. Please book again.");
+    }
+    const body = (await request.json()) as { card?: { number: string }; otp?: string };
+    const succeed = (last4: string) => {
+      Object.assign(payment, { status: "succeeded", card_brand: "visa", card_last4: last4, failure_message: null, next_action: null });
+      Object.assign(booking, { status: "confirmed", hold_expires_at: null });
+      return HttpResponse.json(booking);
+    };
+    if (body.otp !== undefined) {
+      if (body.otp === "123456") return succeed("3184");
+      return problem(402, "otp-incorrect", "That one-time password is not right.", { attempts_left: 2 });
+    }
+    const number = body.card?.number.replace(/\s/g, "") ?? "";
+    if (number === "4242424242424242") return succeed("4242");
+    if (number === "4000002760003184") {
+      Object.assign(payment, {
+        status: "requires_action",
+        card_brand: "visa",
+        card_last4: "3184",
+        next_action: { type: "otp", message: "Enter the one-time password your bank sent you. In the sandbox it is 123456." },
+      });
+      return HttpResponse.json(booking);
+    }
+    payment.failure_message = "Your card was declined.";
+    return problem(402, "payment-declined", "Your card was declined.", { decline_code: "card_declined" });
+  }),
+
+  http.post("/api/payments/:id/sync", ({ params }) => {
+    const booking = db.bookings.find((b) => b.payment?.id === Number(params.id));
+    if (!booking?.payment) return problem(404, "not-found", "No such payment");
+    if (db.paidOnStripe.includes(booking.payment.id)) {
+      Object.assign(booking.payment, { status: "succeeded", card_brand: "visa", card_last4: "4242" });
+      Object.assign(booking, { status: "confirmed", hold_expires_at: null });
+    }
+    return HttpResponse.json(booking);
+  }),
+
   http.post("/api/bookings/:id/cancel", ({ params }) => {
     const booking = db.bookings.find((b) => b.id === Number(params.id));
     if (!booking) return problem(404, "not-found", "No such booking");
     if (booking.status === "cancelled") return problem(409, "already-cancelled", "Already cancelled.");
+    if (booking.payment?.status === "succeeded") {
+      Object.assign(booking.payment, { status: "refunded", refunded_amount: booking.payment.amount });
+    } else if (booking.payment) {
+      booking.payment.status = "canceled";
+    }
     booking.status = "cancelled";
     booking.cancellable = false;
     booking.cancelled_at = new Date().toISOString();
