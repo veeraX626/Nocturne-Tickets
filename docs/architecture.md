@@ -7,11 +7,13 @@ Nocturne is two applications in one npm workspace: `apps/api`, an Express 5 API 
 ```
 HTTP            routes  ─  Zod validators  ─  presenters  ─  middleware (authenticate, idempotency, errors)
                    │
-Services        AuthService · CatalogueService · BookingService · PaymentService · HoldSweeper
-                   │                │                    │
-Ports           UnitOfWork (repositories)   PaymentGateway   Clock · PasswordHasher · TokenService
-                   │                              │
-Adapters        pg repositories + PgUnitOfWork    SandboxGateway · StripeGateway
+Services        AuthService · CatalogueService · BookingService · PaymentService · NotificationService
+                HoldSweeper · EmailDispatcher · Notifier (called inside the services' transactions)
+                   │                │                    │                 │
+Ports           UnitOfWork (repositories)   PaymentGateway       EmailSender      Clock · PasswordHasher · TokenService
+                   │                              │                    │
+Adapters        pg repositories + PgUnitOfWork    SandboxGateway ·     SmtpEmailSender ·
+                                                  StripeGateway        FileEmailSender
                    │
                 PostgreSQL 16
 ```
@@ -34,6 +36,8 @@ Adapters        pg repositories + PgUnitOfWork    SandboxGateway · StripeGatewa
 | `payment_transactions` | the append-only ledger: `charge`, `decline`, `challenge`, `refund`, `void` |
 | `webhook_events` | gateway event ids already applied, so a redelivery is a no-op |
 | `idempotency_keys` | per account and key: a hash of the request and the stored response |
+| `notifications` | the in-app inbox: `kind`, `title`, `body`, `booking_id`, `link`, `read_at`; `dedupe_key` unique |
+| `email_outbox` | emails to send, rendered (`subject`, `text_body`, `html_body`): `status` (`queued`, `sending`, `sent`, `failed`), `attempts`, `next_attempt_at`, `locked_until`, `last_error`, `message_id`, `sent_at`; `dedupe_key` unique |
 | `schema_migrations` | applied migrations with their checksums |
 
 Migrations are plain SQL files in `apps/api/migrations`, applied in name order, each in its own transaction, under a PostgreSQL advisory lock. An applied file whose checksum changed is refused, and the server will not start while any migration is pending.
@@ -77,6 +81,34 @@ sequenceDiagram
 - **Outside the transaction.** Calls that may be slow or fail (opening an intent, refunding, closing a Stripe session) happen after the database work commits. If opening fails, the hold is released and the guest gets `502`; if a refund fails, the payment stays `refund_pending` and the sweeper tries again with the same idempotency key, so the gateway never refunds twice.
 - **Late money.** A payment that succeeds after its hold expired goes through `settle`: if the seats can be taken again the booking is confirmed, otherwise the payment is refunded straight away.
 - **Ledger.** Every charge, decline, challenge, refund and void is a row in `payment_transactions`, written in the same transaction as the state change it records.
+
+## Notifications and the email outbox
+
+```mermaid
+sequenceDiagram
+  participant S as BookingService / PaymentService
+  participant DB as PostgreSQL
+  participant D as EmailDispatcher
+  participant M as SMTP server
+  S->>DB: BEGIN, confirm booking
+  S->>DB: INSERT notification, INSERT email_outbox (same dedupe key)
+  S->>DB: COMMIT
+  loop every EMAIL_DISPATCH_SECONDS
+    D->>DB: claim due rows (FOR UPDATE SKIP LOCKED), status sending, lease 60 s, attempts + 1
+    D->>M: send (outside any transaction)
+    alt accepted
+      D->>DB: sent, message_id, sent_at
+    else refused or unreachable
+      D->>DB: queued again at now + 30 s · 2^(attempts-1), or failed after EMAIL_MAX_ATTEMPTS
+    end
+  end
+```
+
+- **Same transaction.** `Notifier` is handed the transaction's repositories by the service that changed the booking, so the notification and the email exist exactly when the change does. A rollback (a declined card, a lost race for seats) leaves neither.
+- **Once per fact.** Each fact has a dedupe key (`welcome:{user}`, `{kind}:booking:{id}`, `refund_issued:payment:{id}`) with a unique index and `ON CONFLICT DO NOTHING`, so a doubled webhook or a retried request is silent the second time.
+- **Rendered at enqueue.** `src/notifications/templates.ts` builds the in-app text and the email (branded table-based HTML with inline styles, and a plain-text twin) from the facts as they were, in `DISPLAY_TIME_ZONE`. A later edit to the event does not rewrite what was sent.
+- **Sending is a separate worker.** The claim is one `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)`, so any number of API processes can dispatch without sending an email twice. A row stuck in `sending` (a crash mid-send) becomes claimable when `locked_until` passes. Delivery is therefore at least once.
+- **Transports** sit behind `EmailSender`: SMTP through Nodemailer (Mailpit in Compose, any provider in production) or `.eml` files for development. Tests use a recording sender and a real in-process SMTP server.
 
 ## The web app
 

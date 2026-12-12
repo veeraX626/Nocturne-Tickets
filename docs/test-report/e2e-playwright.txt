@@ -3,29 +3,56 @@
 > playwright test -c tests/e2e/playwright.config.ts
 
 [WebServer] [e2e] nocturne_e2e is empty and ready.
-[WebServer] Applied 0001_accounts, 0002_events, 0003_bookings, 0004_payments, 0005_idempotency_keys
+[WebServer] Applied 0001_accounts, 0002_events, 0003_bookings, 0004_payments, 0005_idempotency_keys, 0006_notifications
 [WebServer] Admin ready: host@nocturne.app
 [WebServer] Added 10 demo events.
 [WebServer] [api] Nocturne API listening on http://localhost:4011 (development)
 [WebServer] [api] payments through the sandbox gateway; holds last 10 min
+[WebServer] [api] emails written to C:\Users\PARAM-~1\AppData\Local\Temp\nocturne-e2e-outbox-a6eb05eb/ as .eml files (set EMAIL_TRANSPORT=smtp to send them)
 
-Running 12 tests using 1 worker
+Running 15 tests using 1 worker
 
-(node:13156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(node:14836) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ok  1 [desktop] › tests\e2e\admin.spec.ts:5:1 › the box office schedules an event, opens seats, sees who booked and deletes it (5.7s)
-  ok  2 [desktop] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (3.8s)
-  ok  3 [desktop] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.6s)
-  ok  4 [desktop] › tests\e2e\guest.spec.ts:47:1 › a guest cannot reach the box office, in the app or through the API (3.1s)
-  ok  5 [desktop] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (4.9s)
-  ok  6 [desktop] › tests\e2e\payment.spec.ts:5:1 › a guest pays through a bank challenge, then cancels and is refunded (6.5s)
-  ok  7 [desktop] › tests\e2e\payment.spec.ts:60:1 › a held booking can be paid later from My tickets (4.7s)
-  ok  8 [desktop] › tests\e2e\payment.spec.ts:81:1 › a retried request with the same Idempotency-Key books once over real HTTP (62ms)
-  ok  9 [desktop] › tests\e2e\race.spec.ts:5:1 › forty guests racing for five seats over real HTTP get exactly five (395ms)
-(node:8804) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] [email] sent 2, will retry 0, failed 0 (file)
+  ok  1 [desktop] › tests\e2e\admin.spec.ts:5:1 › the box office schedules an event, opens seats, sees who booked and deletes it (5.1s)
+[WebServer] [email] sent 2, will retry 0, failed 0 (file)
+  ok  2 [desktop] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (4.7s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  3 [desktop] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.5s)
+[WebServer] [email] sent 3, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  4 [desktop] › tests\e2e\guest.spec.ts:47:1 › a guest cannot reach the box office, in the app or through the API (2.5s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  5 [desktop] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (4.3s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  6 [desktop] › tests\e2e\notifications.spec.ts:16:1 › a booking produces a notification in the bell and an email that is actually sent @phone (3.4s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  7 [desktop] › tests\e2e\notifications.spec.ts:65:1 › the box office reads the outbox and previews what a guest received (2.6s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  8 [desktop] › tests\e2e\payment.spec.ts:5:1 › a guest pays through a bank challenge, then cancels and is refunded (6.1s)
+[WebServer] [email] sent 2, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok  9 [desktop] › tests\e2e\payment.spec.ts:60:1 › a held booking can be paid later from My tickets (4.6s)
+[WebServer] [email] sent 2, will retry 0, failed 0 (file)
+  ok 10 [desktop] › tests\e2e\payment.spec.ts:81:1 › a retried request with the same Idempotency-Key books once over real HTTP (78ms)
+  ok 11 [desktop] › tests\e2e\race.spec.ts:5:1 › forty guests racing for five seats over real HTTP get exactly five (361ms)
+(node:7640) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
 (Use `node --trace-warnings ...` to show where the warning was created)
-  ok 10 [phone] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (4.3s)
-  ok 11 [phone] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.3s)
-  ok 12 [phone] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (4.7s)
+[WebServer] [email] sent 20, will retry 0, failed 0 (file)
+[WebServer] [email] sent 20, will retry 0, failed 0 (file)
+  ok 12 [phone] › tests\e2e\admin.spec.ts:56:1 › the box office fits a phone screen, tables scrolling inside their frame @phone (5.4s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok 13 [phone] › tests\e2e\guest.spec.ts:5:1 › a guest joins, books two seats, finds the ticket and cancels it @phone (4.8s)
+[WebServer] [email] sent 2, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok 14 [phone] › tests\e2e\guest.spec.ts:66:1 › no page is wider than a phone screen @phone (5.0s)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+[WebServer] [email] sent 1, will retry 0, failed 0 (file)
+  ok 15 [phone] › tests\e2e\notifications.spec.ts:16:1 › a booking produces a notification in the bell and an email that is actually sent @phone (3.7s)
 
-  12 passed (57.2s)
+  15 passed (1.1m)

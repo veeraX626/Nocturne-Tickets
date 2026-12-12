@@ -1,186 +1,229 @@
 
-> nocturne-api@2.0.0 coverage
-> vitest run --coverage --reporter=verbose
-
-
  RUN  v5.1.2 D:/Study Material/Friend/Veera Bhanushali/nocturne-tickets/apps/api
       Coverage enabled with v8
 
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > holds the seats for a priced event while the guest pays, and stores the booking record 205ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > confirms a free event straight away, with nothing to pay 104ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > keeps the price paid even if the event's price changes later 125ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses 0 tickets with 422 and leaves the seats alone 122ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses -1 tickets with 422 and leaves the seats alone 117ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses 2.5 tickets with 422 and leaves the seats alone 106ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses "2" tickets with 422 and leaves the seats alone 102ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses true tickets with 422 and leaves the seats alone 98ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses null tickets with 422 and leaves the seats alone 107ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses more tickets than seats left, saying how many are left 133ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > says sold out when nothing is left 120ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses an event that has started, from its first minute 107ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > answers 404 for unknown and withdrawn events 120ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > needs a bearer token 112ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > adds seats and grows the capacity 129ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > is for admins only 100ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > validates the seat count 104ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > refuses once the event has started, and for unknown events 94ms
- ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > never loses an addition when admins add seats at the same time 199ms
- ✓ tests/integration/bookings.test.ts > GET /api/bookings/me and GET /api/bookings/:id > lists only my bookings, newest first 121ms
- ✓ tests/integration/bookings.test.ts > GET /api/bookings/me and GET /api/bookings/:id > shows one booking to the person who made it and to admins, and 404 to anyone else 114ms
- ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > pages through every booking with the guest who made it 113ms
- ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > filters by event, status and a search over reference, name and email 125ms
- ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > is for admins only and validates paging 103ms
- ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cancels, returns the seats and records when 158ms
- ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > only lets the person who made the booking cancel it, admins included 131ms
- ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cannot cancel twice 130ms
- ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cannot cancel once the event has started 138ms
- ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > answers 404 for an unknown booking 118ms
- ✓ tests/integration/bookings.test.ts > withdrawing an event > cancels its bookings, and guests still see what happened 130ms
- ✓ tests/integration/bookings.test.ts > under concurrency > 100 buyers racing for the last 10 seats: exactly 10 succeed and nothing is oversold 614ms
- ✓ tests/integration/bookings.test.ts > under concurrency > five simultaneous cancellations of one booking return its seats exactly once 133ms
- ✓ tests/integration/payments.test.ts > booking a priced event opens a payment > holds the seats and returns a payment to complete 335ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > holds the seats for a priced event while the guest pays, and stores the booking record 330ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > confirms a free event straight away, with nothing to pay 205ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > keeps the price paid even if the event's price changes later 210ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses 0 tickets with 422 and leaves the seats alone 194ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses -1 tickets with 422 and leaves the seats alone 188ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses 2.5 tickets with 422 and leaves the seats alone 194ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses "2" tickets with 422 and leaves the seats alone 182ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses true tickets with 422 and leaves the seats alone 188ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses null tickets with 422 and leaves the seats alone 171ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses more tickets than seats left, saying how many are left 172ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > says sold out when nothing is left 184ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > refuses an event that has started, from its first minute 173ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > answers 404 for unknown and withdrawn events 191ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/book > needs a bearer token 183ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > adds seats and grows the capacity 191ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > is for admins only 193ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > validates the seat count 173ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > refuses once the event has started, and for unknown events 158ms
+ ✓ tests/integration/bookings.test.ts > POST /api/events/:id/add-seats > never loses an addition when admins add seats at the same time 315ms
+ ✓ tests/integration/bookings.test.ts > GET /api/bookings/me and GET /api/bookings/:id > lists only my bookings, newest first 220ms
+ ✓ tests/integration/bookings.test.ts > GET /api/bookings/me and GET /api/bookings/:id > shows one booking to the person who made it and to admins, and 404 to anyone else 250ms
+ ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > pages through every booking with the guest who made it 198ms
+ ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > filters by event, status and a search over reference, name and email 238ms
+ ✓ tests/integration/bookings.test.ts > GET /api/bookings (the box office overview) > is for admins only and validates paging 168ms
+ ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cancels, returns the seats and records when 211ms
+ ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > only lets the person who made the booking cancel it, admins included 221ms
+ ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cannot cancel twice 215ms
+ ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > cannot cancel once the event has started 219ms
+ ✓ tests/integration/bookings.test.ts > POST /api/bookings/:id/cancel > answers 404 for an unknown booking 205ms
+ ✓ tests/integration/bookings.test.ts > withdrawing an event > cancels its bookings, and guests still see what happened 241ms
+ ✓ tests/integration/bookings.test.ts > under concurrency > 100 buyers racing for the last 10 seats: exactly 10 succeed and nothing is oversold 1016ms
+ ✓ tests/integration/bookings.test.ts > under concurrency > five simultaneous cancellations of one booking return its seats exactly once 237ms
+ ✓ tests/integration/payments.test.ts > booking a priced event opens a payment > holds the seats and returns a payment to complete 326ms
 stderr | tests/integration/payments.test.ts > booking a priced event opens a payment > gives the seats back if the gateway cannot open a payment
 [payments] could not open payment 1: gateway timed out
 
- ✓ tests/integration/payments.test.ts > booking a priced event opens a payment > gives the seats back if the gateway cannot open a payment 168ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > charges the test card, confirms the booking and records the charge 199ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > never stores the card number or security code 174ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > answers a declined card with 402, keeps the hold and lets the guest try another card 138ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (0) 135ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (1) 118ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (2) 114ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (3) 142ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > asks for a one-time password when the bank challenges the card 157ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > drops the challenge after three wrong passwords 138ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > is only for the guest who booked 113ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > cannot charge a payment twice, even when the guest double-clicks 207ms
- ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > validates the body: a card or a one-time password 86ms
- ✓ tests/integration/payments.test.ts > seat holds run out > refuses payment once the hold has expired and puts the seats back on sale 112ms
- ✓ tests/integration/payments.test.ts > seat holds run out > shows a lapsed hold as expired even before the sweeper has run 96ms
- ✓ tests/integration/payments.test.ts > seat holds run out > the sweeper expires lapsed holds, returns their seats and voids their payments 155ms
- ✓ tests/integration/payments.test.ts > cancelling and refunds > cancelling an unpaid hold releases the seats and voids the payment 105ms
- ✓ tests/integration/payments.test.ts > cancelling and refunds > cancelling a paid booking refunds it in full 129ms
+ ✓ tests/integration/payments.test.ts > booking a priced event opens a payment > gives the seats back if the gateway cannot open a payment 220ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > charges the test card, confirms the booking and records the charge 234ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > never stores the card number or security code 222ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > answers a declined card with 402, keeps the hold and lets the guest try another card 233ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (0) 213ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (1) 200ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (2) 210ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > refuses an invalid card with 422 (3) 178ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > asks for a one-time password when the bank challenges the card 186ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > drops the challenge after three wrong passwords 185ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > is only for the guest who booked 186ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > cannot charge a payment twice, even when the guest double-clicks 310ms
+ ✓ tests/integration/payments.test.ts > POST /api/payments/:id/confirm with a card > validates the body: a card or a one-time password 166ms
+ ✓ tests/integration/payments.test.ts > seat holds run out > refuses payment once the hold has expired and puts the seats back on sale 181ms
+ ✓ tests/integration/payments.test.ts > seat holds run out > shows a lapsed hold as expired even before the sweeper has run 168ms
+ ✓ tests/integration/payments.test.ts > seat holds run out > the sweeper expires lapsed holds, returns their seats and voids their payments 205ms
+ ✓ tests/integration/payments.test.ts > cancelling and refunds > cancelling an unpaid hold releases the seats and voids the payment 161ms
+ ✓ tests/integration/payments.test.ts > cancelling and refunds > cancelling a paid booking refunds it in full 192ms
 stderr | tests/integration/payments.test.ts > cancelling and refunds > keeps a refund the gateway could not make yet, and the sweeper retries it
 [payments] refund of payment 1 (₹500) failed, will retry: gateway timed out
 
- ✓ tests/integration/payments.test.ts > cancelling and refunds > keeps a refund the gateway could not make yet, and the sweeper retries it 106ms
- ✓ tests/integration/payments.test.ts > cancelling and refunds > withdrawing an event refunds paid bookings and voids unpaid holds 102ms
- ✓ tests/integration/payments.test.ts > GET /api/payments/:id/ledger > is for admins only 89ms
- ✓ tests/integration/events.test.ts > POST /api/events > lets an admin schedule an event 159ms
- ✓ tests/integration/events.test.ts > POST /api/events > is for admins only 82ms
- ✓ tests/integration/events.test.ts > POST /api/events > needs a signed-in caller 76ms
- ✓ tests/integration/events.test.ts > POST /api/events > refuses an event code that is already in use, ignoring case 73ms
- ✓ tests/integration/events.test.ts > POST /api/events > refuses an event that would start in the past 96ms
- ✓ tests/integration/events.test.ts > POST /api/events > explains every invalid field 79ms
- ✓ tests/integration/events.test.ts > POST /api/events > refuses prices with fractions of a paisa and prices sent as text 87ms
- ✓ tests/integration/events.test.ts > GET /api/events > lists upcoming events, soonest first 90ms
- ✓ tests/integration/events.test.ts > GET /api/events > leaves out events that have started, unless an admin asks for them 98ms
- ✓ tests/integration/events.test.ts > GET /api/events > needs a bearer token 66ms
- ✓ tests/integration/events.test.ts > GET /api/events/:id > shows one event 71ms
- ✓ tests/integration/events.test.ts > GET /api/events/:id > answers 404 for an unknown or malformed id 68ms
- ✓ tests/integration/events.test.ts > PUT /api/events/:id > replaces the descriptive fields but never the seat count 79ms
- ✓ tests/integration/events.test.ts > PUT /api/events/:id > refuses a code another event already uses, but keeps its own 101ms
- ✓ tests/integration/events.test.ts > PUT /api/events/:id > refuses moving an event into the past 71ms
- ✓ tests/integration/events.test.ts > PUT /api/events/:id > still lets an admin correct the details of an event that has started 69ms
- ✓ tests/integration/events.test.ts > PUT /api/events/:id > is for admins only and answers 404 for unknown events 67ms
- ✓ tests/integration/events.test.ts > DELETE /api/events/:id > withdraws the event from the programme 78ms
- ✓ tests/integration/events.test.ts > DELETE /api/events/:id > frees the code for a new event 78ms
- ✓ tests/integration/events.test.ts > DELETE /api/events/:id > is for admins only and answers 404 the second time 124ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > replays the first answer when a booking is retried with the same key 206ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > books again without a key, or with a new key 127ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > refuses a key reused for a different request 102ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > keeps keys per account 125ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > replays refusals too, so a retry never sneaks past a rule 88ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > lets only one of several simultaneous requests with one key through 119ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > works for paying too 141ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > forgets keys after a day 105ms
- ✓ tests/integration/idempotency.test.ts > Idempotency-Key > validates the key 74ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > sends the guest to Stripe's hosted page instead of taking card details 186ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > confirms the booking when Stripe's signed webhook says it was paid, once 104ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > rejects a webhook whose signature does not verify 95ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > settles on return from Stripe even before the webhook arrives 137ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > leaves the hold alone when the guest comes back without paying 92ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > expires the hold when Stripe says the session expired 108ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > closes the Stripe session when a hold is cancelled 118ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > refunds through Stripe when a paid booking is cancelled 101ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > a payment that lands after the hold lapsed re-takes the seats if they are still free 97ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > …and refunds at once if those seats were sold to someone else meanwhile 115ms
- ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > only takes webhooks for the gateway that is switched on 91ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > creates a guest account and signs them in 175ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > stores a bcrypt hash, never the password 80ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > never lets someone register themselves as an admin 74ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > refuses an email that is already registered, ignoring case 74ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > lets only one of two simultaneous sign-ups for the same email through 83ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/register > explains every invalid field 94ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/login > signs in with the right password 92ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/login > gives the same answer for a wrong password and an unknown email 79ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/login > slows down guessing: too many wrong passwords answer 429 until the window passes 81ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/login > forgets earlier failures after a successful sign-in 85ms
- ✓ tests/integration/auth.test.ts > POST /api/auth/login > validates the payload 66ms
- ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > returns the signed-in account 81ms
- ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > needs a bearer token 75ms
- ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > refuses a garbage token 92ms
- ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > refuses an expired token 78ms
- ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > re-reads the account on every request, so a deleted account loses access at once 84ms
- ✓ tests/integration/seed.test.ts > seeding > creates the house admin and the demo programme in an empty database 165ms
- ✓ tests/integration/seed.test.ts > seeding > dates the demo programme from today, in Indian time 70ms
- ✓ tests/integration/seed.test.ts > seeding > can run again without duplicating anything, and brings the admin back in line 112ms
- ✓ tests/integration/seed.test.ts > seeding > leaves a catalogue that already has events alone 80ms
- ✓ tests/integration/seed.test.ts > seeding > skips the admin when none is configured 77ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > with no filters lists every upcoming live event, soonest first 5ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > matches part of a name, ignoring case 4ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > matches part of a venue 3ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > q looks in the name, the venue and the code 7ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > takes one or more categories 5ms
+ ✓ tests/integration/payments.test.ts > cancelling and refunds > keeps a refund the gateway could not make yet, and the sweeper retries it 183ms
+ ✓ tests/integration/payments.test.ts > cancelling and refunds > withdrawing an event refunds paid bookings and voids unpaid holds 202ms
+ ✓ tests/integration/payments.test.ts > GET /api/payments/:id/ledger > is for admins only 161ms
+ ✓ tests/integration/events.test.ts > POST /api/events > lets an admin schedule an event 277ms
+ ✓ tests/integration/events.test.ts > POST /api/events > is for admins only 188ms
+ ✓ tests/integration/events.test.ts > POST /api/events > needs a signed-in caller 107ms
+ ✓ tests/integration/events.test.ts > POST /api/events > refuses an event code that is already in use, ignoring case 106ms
+ ✓ tests/integration/events.test.ts > POST /api/events > refuses an event that would start in the past 193ms
+ ✓ tests/integration/events.test.ts > POST /api/events > explains every invalid field 93ms
+ ✓ tests/integration/events.test.ts > POST /api/events > refuses prices with fractions of a paisa and prices sent as text 131ms
+ ✓ tests/integration/events.test.ts > GET /api/events > lists upcoming events, soonest first 118ms
+ ✓ tests/integration/events.test.ts > GET /api/events > leaves out events that have started, unless an admin asks for them 145ms
+ ✓ tests/integration/events.test.ts > GET /api/events > needs a bearer token 109ms
+ ✓ tests/integration/events.test.ts > GET /api/events/:id > shows one event 170ms
+ ✓ tests/integration/events.test.ts > GET /api/events/:id > answers 404 for an unknown or malformed id 136ms
+ ✓ tests/integration/events.test.ts > PUT /api/events/:id > replaces the descriptive fields but never the seat count 132ms
+ ✓ tests/integration/events.test.ts > PUT /api/events/:id > refuses a code another event already uses, but keeps its own 161ms
+ ✓ tests/integration/events.test.ts > PUT /api/events/:id > refuses moving an event into the past 137ms
+ ✓ tests/integration/events.test.ts > PUT /api/events/:id > still lets an admin correct the details of an event that has started 126ms
+ ✓ tests/integration/events.test.ts > PUT /api/events/:id > is for admins only and answers 404 for unknown events 132ms
+ ✓ tests/integration/events.test.ts > DELETE /api/events/:id > withdraws the event from the programme 126ms
+ ✓ tests/integration/events.test.ts > DELETE /api/events/:id > frees the code for a new event 121ms
+ ✓ tests/integration/events.test.ts > DELETE /api/events/:id > is for admins only and answers 404 the second time 131ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > welcomes a new guest in the app and by email 237ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > confirms a free booking at once 138ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > confirms a priced booking only once it is paid, naming the card 185ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > says when a hold runs out 130ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > confirms a cancellation and, separately, the refund 154ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > cancelling an unpaid hold says nothing was charged, and sends no refund note 153ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > tells every guest with a live booking when the organiser withdraws the event 164ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > never notifies anyone twice about the same thing 172ms
+ ✓ tests/integration/notifications.test.ts > notifications for the moments that matter > rolls the notification back with the change that caused it 121ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > lists my notifications newest first with the unread count 194ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > pages with limit and before 145ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > gives the unread count on its own, for a badge 137ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > marks one notification read, once, and only my own 148ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > marks everything read at once 150ms
+ ✓ tests/integration/notifications.test.ts > GET /api/notifications and marking them read > needs a bearer token 146ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > creates a guest account and signs them in 186ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > stores a bcrypt hash, never the password 110ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > never lets someone register themselves as an admin 90ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > refuses an email that is already registered, ignoring case 109ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > lets only one of two simultaneous sign-ups for the same email through 117ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/register > explains every invalid field 108ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/login > signs in with the right password 128ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/login > gives the same answer for a wrong password and an unknown email 127ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/login > slows down guessing: too many wrong passwords answer 429 until the window passes 122ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/login > forgets earlier failures after a successful sign-in 147ms
+ ✓ tests/integration/auth.test.ts > POST /api/auth/login > validates the payload 87ms
+ ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > returns the signed-in account 96ms
+ ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > needs a bearer token 79ms
+ ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > refuses a garbage token 103ms
+ ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > refuses an expired token 101ms
+ ✓ tests/integration/auth.test.ts > GET /api/auth/me and bearer tokens > re-reads the account on every request, so a deleted account loses access at once 108ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > replays the first answer when a booking is retried with the same key 293ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > books again without a key, or with a new key 153ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > refuses a key reused for a different request 122ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > keeps keys per account 128ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > replays refusals too, so a retry never sneaks past a rule 183ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > lets only one of several simultaneous requests with one key through 190ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > works for paying too 155ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > forgets keys after a day 173ms
+ ✓ tests/integration/idempotency.test.ts > Idempotency-Key > validates the key 116ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > sends the guest to Stripe's hosted page instead of taking card details 258ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > confirms the booking when Stripe's signed webhook says it was paid, once 138ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > rejects a webhook whose signature does not verify 122ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > settles on return from Stripe even before the webhook arrives 144ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > leaves the hold alone when the guest comes back without paying 126ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > expires the hold when Stripe says the session expired 150ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > closes the Stripe session when a hold is cancelled 152ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > refunds through Stripe when a paid booking is cancelled 168ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > a payment that lands after the hold lapsed re-takes the seats if they are still free 179ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > …and refunds at once if those seats were sold to someone else meanwhile 165ms
+ ✓ tests/integration/payments-stripe.test.ts > paying through Stripe Checkout > only takes webhooks for the gateway that is switched on 116ms
+ ✓ tests/integration/email-delivery.test.ts > the email dispatcher > sends queued emails and records the message id 210ms
+stderr | tests/integration/email-delivery.test.ts > the email dispatcher > retries a failed send later, backing off, and gives up after the last attempt
+[email] gave up on email 1 to guest-1797101165897-3@example.com after 3 attempts: 421 Service not available
+
+stderr | tests/integration/email-delivery.test.ts > the email dispatcher > retries a failed send later, backing off, and gives up after the last attempt
+[email] gave up on email 2 to guest-1797101165919-4@example.com after 3 attempts: 421 Service not available
+
+ ✓ tests/integration/email-delivery.test.ts > the email dispatcher > retries a failed send later, backing off, and gives up after the last attempt 132ms
+ ✓ tests/integration/email-delivery.test.ts > the email dispatcher > sends each email once even when two dispatchers run at the same time 257ms
+ ✓ tests/integration/email-delivery.test.ts > the email dispatcher > takes back an email whose sender died mid-send once its lease runs out 110ms
+ ✓ tests/integration/email-delivery.test.ts > the email dispatcher > delivers the emails a booking produces 125ms
+ ✓ tests/integration/email-delivery.test.ts > the box office's view of the outbox > lists emails newest first, filters by status and pages 119ms
+ ✓ tests/integration/email-delivery.test.ts > the box office's view of the outbox > shows one email in full, as it was written 112ms
+ ✓ tests/integration/email-delivery.test.ts > the box office's view of the outbox > sends a failed email again on request 137ms
+ ✓ tests/integration/email-delivery.test.ts > the box office's view of the outbox > is for the box office only 145ms
+ ✓ tests/integration/seed.test.ts > seeding > creates the house admin and the demo programme in an empty database 216ms
+ ✓ tests/integration/seed.test.ts > seeding > dates the demo programme from today, in Indian time 88ms
+ ✓ tests/integration/seed.test.ts > seeding > can run again without duplicating anything, and brings the admin back in line 117ms
+ ✓ tests/integration/seed.test.ts > seeding > leaves a catalogue that already has events alone 120ms
+ ✓ tests/integration/seed.test.ts > seeding > skips the admin when none is configured 81ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > with no filters lists every upcoming live event, soonest first 7ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > matches part of a name, ignoring case 5ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > matches part of a venue 4ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > q looks in the name, the venue and the code 10ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > takes one or more categories 6ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > filters by a date range of whole UTC days, both ends included 3ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > filters by exact instants with offsets, as the web app sends them 3ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > filters by exact instants with offsets, as the web app sends them 4ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > filters by a price range, both ends included 5ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > combines every filter 3ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > treats % and _ as plain characters, not wildcards 7ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > treats % and _ as plain characters, not wildcards 8ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > never returns started or withdrawn events 2ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > rejects price_min=900&price_max=100 with 422 3ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > rejects price_min=900&price_max=100 with 422 4ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > rejects date_from=2027-02-01&date_to=2027-01-01 with 422 2ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > rejects date_from=2027-01-01T10:00:00 with 422 2ms
  ✓ tests/integration/search.test.ts > GET /api/events/search > rejects category=opera with 422 3ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > rejects price_min=cheap with 422 2ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > rejects colour=red with 422 2ms
- ✓ tests/integration/search.test.ts > GET /api/events/search > needs a bearer token 1ms
- ✓ tests/integration/shell.test.ts > the service shell > reports healthy after a database round trip 177ms
- ✓ tests/integration/shell.test.ts > the service shell > reports 503 when the database cannot be reached 7ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > rejects price_min=cheap with 422 3ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > rejects colour=red with 422 5ms
+ ✓ tests/integration/search.test.ts > GET /api/events/search > needs a bearer token 4ms
+ ✓ tests/unit/email-senders.test.ts > SmtpEmailSender > delivers a multipart message to the recipient over SMTP 149ms
+ ✓ tests/unit/email-senders.test.ts > SmtpEmailSender > fails loudly when the server refuses the recipient 127ms
+ ✓ tests/unit/email-senders.test.ts > SmtpEmailSender > fails when no server is listening 2ms
+ ✓ tests/unit/email-senders.test.ts > FileEmailSender > writes each email as an .eml file you can open in a mail client 8ms
+ ✓ tests/integration/migrations.test.ts > the migration runner > applies migrations in order and records each one 89ms
+ ✓ tests/integration/migrations.test.ts > the migration runner > does nothing the second time 16ms
+ ✓ tests/integration/migrations.test.ts > the migration runner > lists what has not been applied yet 10ms
+ ✓ tests/integration/migrations.test.ts > the migration runner > rolls a failing migration back completely 17ms
+ ✓ tests/integration/migrations.test.ts > the migration runner > refuses to run when an applied migration was edited afterwards 13ms
+ ✓ tests/integration/shell.test.ts > the service shell > reports healthy after a database round trip 66ms
+ ✓ tests/integration/shell.test.ts > the service shell > reports 503 when the database cannot be reached 8ms
  ✓ tests/integration/shell.test.ts > the service shell > answers unknown routes with a problem document 3ms
- ✓ tests/integration/shell.test.ts > the service shell > rejects malformed JSON with 400 12ms
- ✓ tests/integration/shell.test.ts > the service shell > sends defensive security headers and hides the framework 3ms
+ ✓ tests/integration/shell.test.ts > the service shell > rejects malformed JSON with 400 14ms
+ ✓ tests/integration/shell.test.ts > the service shell > sends defensive security headers and hides the framework 4ms
  ✓ tests/integration/shell.test.ts > the service shell > lets the configured web origin call the API and nobody else 4ms
- ✓ tests/integration/migrations.test.ts > the migration runner > applies migrations in order and records each one 84ms
- ✓ tests/integration/migrations.test.ts > the migration runner > does nothing the second time 14ms
- ✓ tests/integration/migrations.test.ts > the migration runner > lists what has not been applied yet 8ms
- ✓ tests/integration/migrations.test.ts > the migration runner > rolls a failing migration back completely 13ms
- ✓ tests/integration/migrations.test.ts > the migration runner > refuses to run when an applied migration was edited afterwards 12ms
- ✓ tests/unit/security.test.ts > BcryptPasswordHasher > hashes with bcrypt and verifies the original password only 10ms
- ✓ tests/unit/security.test.ts > BcryptPasswordHasher > lets every character of a long passphrase count (bcrypt alone stops at 72 bytes) 3ms
- ✓ tests/unit/security.test.ts > JwtTokenService > issues a token that names the user and says how long it lasts 3ms
- ✓ tests/unit/security.test.ts > JwtTokenService > refuses an expired token 2ms
- ✓ tests/unit/security.test.ts > JwtTokenService > refuses a token signed with another key or tampered with 1ms
- ✓ tests/unit/security.test.ts > JwtTokenService > refuses the 'none' algorithm 0ms
- ✓ tests/unit/config.test.ts > configuration > fills in sensible defaults for local development 5ms
- ✓ tests/unit/config.test.ts > configuration > splits the allowed browser origins 0ms
- ✓ tests/unit/config.test.ts > configuration > refuses to start without a database 1ms
- ✓ tests/unit/config.test.ts > configuration > refuses to use an in-memory or file database 0ms
- ✓ tests/unit/config.test.ts > configuration > refuses a short signing key in production 0ms
+ ✓ tests/unit/config.test.ts > configuration > fills in sensible defaults for local development 21ms
+ ✓ tests/unit/config.test.ts > configuration > splits the allowed browser origins 1ms
+ ✓ tests/unit/config.test.ts > configuration > refuses to start without a database 2ms
+ ✓ tests/unit/config.test.ts > configuration > refuses to use an in-memory or file database 1ms
+ ✓ tests/unit/config.test.ts > configuration > refuses a short signing key in production 1ms
  ✓ tests/unit/config.test.ts > configuration > refuses the example signing key in production 0ms
- ✓ tests/unit/config.test.ts > configuration > needs Stripe keys before it will take payments through Stripe 0ms
+ ✓ tests/unit/config.test.ts > configuration > needs Stripe keys before it will take payments through Stripe 1ms
+ ✓ tests/unit/config.test.ts > email configuration > writes emails to files by default, from a Nocturne address 1ms
+ ✓ tests/unit/config.test.ts > email configuration > needs an SMTP URL to send over SMTP 1ms
+ ✓ tests/unit/config.test.ts > email configuration > refuses a sender address that is not an email address 1ms
+ ✓ tests/unit/config.test.ts > email configuration > refuses a time zone that does not exist 0ms
  ✓ tests/unit/config.test.ts > parseDuration > reads 3600 as 3600 seconds 0ms
  ✓ tests/unit/config.test.ts > parseDuration > reads 45s as 45 seconds 0ms
  ✓ tests/unit/config.test.ts > parseDuration > reads 30m as 1800 seconds 0ms
  ✓ tests/unit/config.test.ts > parseDuration > reads 2h as 7200 seconds 0ms
  ✓ tests/unit/config.test.ts > parseDuration > reads 1d as 86400 seconds 0ms
  ✓ tests/unit/config.test.ts > parseDuration > rejects anything else 0ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > opens a Checkout Session for the booking's tickets and returns Stripe's page 2ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > reads a session as open, paid (with the card) or expired 0ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > refunds the payment intent with the engine's idempotency key 0ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > refuses to refund without a payment intent 1ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > verifies webhook signatures and reads checkout events 1ms
- ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > maps an expired session and ignores events it does not act on 0ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > welcomes a new guest by name, with a link to the programme 3ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > confirms a booking with everything needed at the door, in Indian time 17ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > says a free booking cost nothing and names no card 1ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > explains an expired hold: seats back on sale, nothing charged 1ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > says whether a cancelled booking is being refunded 1ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > confirms a refund with the amount and the card 0ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > tells guests when the organiser withdraws an event 2ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > escapes anything typed by people before it goes into HTML 1ms
+ ✓ tests/unit/email-templates.test.ts > notification templates > writes a complete HTML document with a plain-text twin 1ms
+ ✓ tests/unit/security.test.ts > BcryptPasswordHasher > hashes with bcrypt and verifies the original password only 10ms
+ ✓ tests/unit/security.test.ts > BcryptPasswordHasher > lets every character of a long passphrase count (bcrypt alone stops at 72 bytes) 3ms
+ ✓ tests/unit/security.test.ts > JwtTokenService > issues a token that names the user and says how long it lasts 3ms
+ ✓ tests/unit/security.test.ts > JwtTokenService > refuses an expired token 1ms
+ ✓ tests/unit/security.test.ts > JwtTokenService > refuses a token signed with another key or tampered with 0ms
+ ✓ tests/unit/security.test.ts > JwtTokenService > refuses the 'none' algorithm 0ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > opens a Checkout Session for the booking's tickets and returns Stripe's page 6ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > reads a session as open, paid (with the card) or expired 1ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > refunds the payment intent with the engine's idempotency key 1ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > refuses to refund without a payment intent 2ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > verifies webhook signatures and reads checkout events 2ms
+ ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > maps an expired session and ignores events it does not act on 1ms
  ✓ tests/unit/stripe-gateway.test.ts > StripeGateway > rejects a forged or missing signature 1ms
  ✓ tests/unit/sandbox-gateway.test.ts > card helpers > checks the Luhn digit 1ms
  ✓ tests/unit/sandbox-gateway.test.ts > card helpers > names the card brand 0ms
@@ -196,69 +239,78 @@ stderr | tests/integration/payments.test.ts > cancelling and refunds > keeps a r
  ✓ tests/unit/sandbox-gateway.test.ts > SandboxGateway > completes a challenged payment with the sandbox one-time password only 0ms
  ✓ tests/unit/sandbox-gateway.test.ts > SandboxGateway > refunds with a refund reference 0ms
 
- Test Files  14 passed (14)
-      Tests  183 passed (183)
-   Start at  22:51:54
-   Duration  23.05s (tests 69%, import 29%, worker 1%, transform 1%)
+ Test Files  18 passed (18)
+      Tests  224 passed (224)
+   Start at  00:15:35
+   Duration  37.79s (tests 74%, import 24%, worker 1%, transform 1%)
 
-    Isolate  14 workers spawned · ~117ms startup each (spawn + environment, per file)
-             at least ~1.52s faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  18 workers spawned · ~133ms startup each (spawn + environment, per file)
+             at least ~2.25s faster with isolate: false — reuses workers across files instead of one per file
 
  % Coverage report from v8
 
 =============================== Coverage summary ===============================
-Statements   : 94.49% ( 1048/1109 )
-Branches     : 81.78% ( 476/582 )
-Functions    : 95.1% ( 311/327 )
-Lines        : 95.99% ( 935/974 )
+Statements   : 94.25% ( 1280/1358 )
+Branches     : 81.62% ( 582/713 )
+Functions    : 94.74% ( 397/419 )
+Lines        : 95.92% ( 1152/1201 )
 ================================================================================
 -------------------|---------|----------|---------|---------|-------------------
-File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   94.49 |    81.78 |    95.1 |   95.99 |
- src               |   95.23 |    85.71 |     100 |   95.23 |
-  container.ts     |   95.23 |    85.71 |     100 |   95.23 | 50
- src/config        |     100 |    96.15 |     100 |     100 |
-  env.ts           |     100 |    96.15 |     100 |     100 | 102
- src/db            |   94.91 |      100 |   81.25 |     100 |
-  migrate.ts       |   97.67 |      100 |    90.9 |     100 |
-  pool.ts          |    87.5 |      100 |      60 |     100 |
- src/domain        |   98.03 |    95.83 |   96.55 |   97.82 |
-  clock.ts         |      80 |      100 |      80 |      80 | 13
-  money.ts         |     100 |       50 |     100 |     100 | 13
- src/http          |   94.28 |       75 |     100 |     100 |
-  app.ts           |    90.9 |       50 |     100 |     100 | 19-21
-  presenters.ts    |     100 |       90 |     100 |     100 | 64
- ...ttp/middleware |   85.29 |       65 |    92.3 |   86.88 |
-  authenticate.ts  |   93.33 |    91.66 |     100 |     100 | 33
-  error-handler.ts |      65 |    35.71 |     100 |    64.7 | 49-57
-  idempotency.ts   |   93.93 |    67.64 |      80 |   93.33 | 44,72
- src/http/routes   |   97.93 |    70.58 |   97.14 |     100 |
-  auth.ts          |     100 |       50 |     100 |     100 | 21
-  bookings.ts      |   96.66 |       50 |     100 |     100 | 17
-  events.ts        |     100 |       80 |   88.88 |     100 | 19
-  payments.ts      |   95.65 |       75 |     100 |     100 | 17,62
- src/payments      |   98.79 |    85.24 |     100 |     100 |
-  cards.ts         |     100 |    94.11 |     100 |     100 | 33
-  ...pe-gateway.ts |   97.22 |    77.77 |     100 |     100 | ...,71-76,108-109
- ...epositories/pg |   97.07 |    88.88 |    97.7 |    96.4 |
-  ...repository.ts |     100 |       95 |     100 |     100 | 136
-  errors.ts        |      75 |       50 |     100 |   66.66 | 12
-  ...repository.ts |   96.72 |       90 |      96 |   95.34 | 50-51
-  ...repository.ts |   88.88 |      100 |   83.33 |   88.88 | 40
-  ...repository.ts |   91.66 |       80 |     100 |    90.9 | 46
- src/security      |   97.14 |    88.88 |     100 |   96.96 |
-  token-service.ts |   93.75 |    85.71 |     100 |   93.75 | 55
- src/services      |   92.04 |    80.66 |   92.42 |   94.46 |
-  auth-service.ts  |   93.02 |       80 |     100 |   92.85 | 48-51
-  ...ng-service.ts |   97.36 |    95.12 |     100 |   96.77 | 79,123
-  ...ue-service.ts |   93.18 |       80 |     100 |   94.28 | 54,68
-  hold-sweeper.ts  |   63.33 |    30.76 |   44.44 |      68 | 38-48
-  ...nt-service.ts |   93.37 |    80.86 |     100 |   97.93 | 107,279,329
-  seed.ts          |     100 |     87.5 |     100 |     100 | 75
- src/validators    |   94.04 |    80.55 |   90.32 |   93.82 |
-  auth.ts          |   66.66 |    16.66 |   33.33 |   66.66 | 6,16
-  common.ts        |   91.66 |    66.66 |      80 |    90.9 | 8
-  events.ts        |   88.23 |     87.5 |     100 |   88.23 | 18-19
-  search.ts        |     100 |    90.62 |     100 |     100 | 13,24,56
+All files          |   94.25 |    81.62 |   94.74 |   95.92 |                   
+ src               |   96.15 |    81.81 |     100 |   96.15 |                   
+  container.ts     |   96.15 |    81.81 |     100 |   96.15 | 66                
+ src/config        |     100 |    96.87 |     100 |     100 |                   
+  env.ts           |     100 |    96.87 |     100 |     100 | 140               
+ src/db            |   94.91 |      100 |   81.25 |     100 |                   
+  migrate.ts       |   97.67 |      100 |    90.9 |     100 |                   
+  pool.ts          |    87.5 |      100 |      60 |     100 |                   
+ src/domain        |   96.15 |    95.83 |   96.55 |   95.74 |                   
+  clock.ts         |      80 |      100 |      80 |      80 | 13                
+  money.ts         |     100 |       50 |     100 |     100 | 13                
+  notification.ts  |       0 |      100 |     100 |       0 | 1                 
+ src/email         |   95.45 |    54.54 |     100 |     100 |                   
+  smtp-sender.ts   |    90.9 |    54.54 |     100 |     100 | 14-16,37          
+ src/http          |   95.34 |       80 |     100 |     100 |                   
+  app.ts           |   91.66 |       50 |     100 |     100 | 21-23             
+  presenters.ts    |     100 |    92.85 |     100 |     100 | 65                
+ ...ttp/middleware |   85.29 |       65 |    92.3 |   86.88 |                   
+  authenticate.ts  |   93.33 |    91.66 |     100 |     100 | 33                
+  error-handler.ts |      65 |    35.71 |     100 |    64.7 | 49-57             
+  idempotency.ts   |   93.93 |    67.64 |      80 |   93.33 | 44,72             
+ src/http/routes   |    97.1 |    74.07 |   97.77 |     100 |                   
+  auth.ts          |     100 |       50 |     100 |     100 | 21                
+  bookings.ts      |   96.66 |       50 |     100 |     100 | 17                
+  emails.ts        |      92 |       75 |     100 |     100 | 13,39             
+  events.ts        |     100 |       80 |   88.88 |     100 | 19                
+  payments.ts      |   95.65 |       75 |     100 |     100 | 17,62             
+ src/notifications |   98.46 |    89.23 |     100 |     100 |                   
+  notifier.ts      |      95 |    88.88 |     100 |     100 | 47-49             
+  templates.ts     |     100 |    89.36 |     100 |     100 | 50-55,102-104     
+ src/payments      |   98.79 |    85.24 |     100 |     100 |                   
+  cards.ts         |     100 |    94.11 |     100 |     100 | 33                
+  ...pe-gateway.ts |   97.22 |    77.77 |     100 |     100 | ...,71-76,108-109 
+ ...epositories/pg |   97.54 |    89.53 |   98.09 |   97.04 |                   
+  ...repository.ts |     100 |       95 |     100 |     100 | 136               
+  errors.ts        |      75 |       50 |     100 |   66.66 | 12                
+  ...repository.ts |   96.72 |       90 |      96 |   95.34 | 50-51             
+  ...repository.ts |   88.88 |      100 |   83.33 |   88.88 | 40                
+  ...repository.ts |     100 |    92.85 |     100 |     100 | 183               
+  ...repository.ts |   91.66 |       80 |     100 |    90.9 | 46                
+ src/security      |   97.14 |    88.88 |     100 |   96.96 |                   
+  token-service.ts |   93.75 |    85.71 |     100 |   93.75 | 55                
+ src/services      |   90.41 |    77.97 |   86.58 |   92.93 |                   
+  auth-service.ts  |   93.87 |       80 |     100 |   93.75 | 52-55             
+  ...ng-service.ts |   97.53 |    95.12 |     100 |   97.05 | 82,126            
+  ...ue-service.ts |   93.18 |       80 |     100 |   94.28 | 54,68             
+  ...dispatcher.ts |   69.23 |    35.71 |      40 |   74.28 | 37,71-81          
+  hold-sweeper.ts  |   63.33 |    30.76 |   44.44 |      68 | 38-48             
+  ...nt-service.ts |   93.41 |     80.7 |     100 |   97.94 | 109,279,330       
+  seed.ts          |     100 |     87.5 |     100 |     100 | 75                
+ src/validators    |   94.38 |    81.08 |    90.9 |   94.18 |                   
+  auth.ts          |   66.66 |    16.66 |   33.33 |   66.66 | 6,16              
+  common.ts        |   91.66 |    66.66 |      80 |    90.9 | 8                 
+  events.ts        |   88.23 |     87.5 |     100 |   88.23 | 18-19             
+  search.ts        |     100 |    90.62 |     100 |     100 | 13,24,56          
 -------------------|---------|----------|---------|---------|-------------------

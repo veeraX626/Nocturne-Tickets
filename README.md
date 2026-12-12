@@ -8,11 +8,12 @@ The look is *house lights down*: the auditorium a minute before curtain. A velve
 
 | Layer | Stack |
 | --- | --- |
-| API | Node.js 22, Express 5, TypeScript, Zod 4, node-postgres, bcryptjs, jsonwebtoken, helmet |
+| API | Node.js 22, Express 5, TypeScript, Zod 4, node-postgres, bcryptjs, jsonwebtoken, helmet, Nodemailer |
 | Database | PostgreSQL 16, always: a local server in development, a container in Docker, a service in CI. No in-memory or file database anywhere |
 | Payments | A built-in sandbox gateway with test cards and a bank one-time-password step, or Stripe Checkout in test mode, behind one gateway port |
+| Notifications | An in-app inbox behind a bell, and branded emails sent from a transactional outbox over SMTP (Mailpit in Docker, any provider in production) or written as `.eml` files in development |
 | Web | React 19, TypeScript, Tailwind CSS 4, Vite, wouter, TanStack Query, Zustand |
-| Tests | Vitest + Supertest against real PostgreSQL (183 tests, 94.5% statements), Vitest + Testing Library + MSW (94 tests, 93.7% lines), Playwright against the real stack (12) |
+| Tests | Vitest + Supertest against real PostgreSQL (224 tests, 94.3% statements), Vitest + Testing Library + MSW (109 tests, 93.4% lines), Playwright against the real stack (15) |
 | Delivery | npm workspaces, multi-stage Docker images, Nginx, Docker Compose with migrations and backups, GitHub Actions |
 
 ## Contents
@@ -21,6 +22,7 @@ The look is *house lights down*: the auditorium a minute before curtain. A velve
 - [Run it locally](#run-it-locally)
 - [Run the whole stack in Docker](#run-the-whole-stack-in-docker)
 - [Payments](#payments)
+- [Notifications and email](#notifications-and-email)
 - [How it is built](#how-it-is-built)
 - [API](#api)
 - [Business rules and where they live](#business-rules-and-where-they-live)
@@ -42,6 +44,7 @@ More detail lives in [`docs/`](docs): [API reference](docs/api.md), [architectur
 - See what's on: the next bookable event full width with a countdown to the doors, then photo cards by month, soonest first, each with its date, price and seats left.
 - Narrow it down: pick one or more categories, type a name, venue or code, and fill in "at [venue] between [date] and [date], up to ₹[price]". Filters live in the address bar, so a search can be shared as a link.
 - Book: choose how many tickets with the **−** and **+** buttons and see the total before confirming ("Booking fee: None"). The seats are then **held for ten minutes** while you pay, with the countdown on screen. Pay by card (a test card fills in with one tap), answer your bank's one-time password if it asks, and get a reference such as `K7QF-2MXD`. Free events confirm straight away.
+- Stay in the loop: a bell in the top bar counts what is new (a welcome, each confirmation, a hold that ran out, a cancellation, a refund, an event the house called off). Open it to read them and jump to the booking. The same news arrives by email, with the ticket laid out like the one in the app.
 - My tickets: your name and email, the tickets you hold, and every booking with its reference, status and how it was paid, sorted into **All / Upcoming / Past / Cancelled**. A hold you walked away from says **Awaiting payment** with a **Complete payment** button. **Cancel booking** asks for confirmation in place; a paid booking is refunded in full, and the pass says where the money went.
 
 **As the box-office team (admins)**
@@ -51,6 +54,7 @@ More detail lives in [`docs/`](docs): [API reference](docs/api.md), [architectur
 - Add seats to an event, which re-opens it if it was sold out.
 - See every booking with the guest's name and email: search by reference, name or email, filter by status (awaiting payment, confirmed, cancelled, expired) or event, 25 to a page.
 - Read any payment's ledger through the API: every charge, decline, bank challenge, refund and void, in order.
+- Watch the email outbox (**Box office › Emails**): what went out, what is queued for a retry and why, a preview of each email as the guest received it, and **Send again** for one that failed.
 
 ## Run it locally
 
@@ -64,7 +68,7 @@ psql -U postgres -c "CREATE DATABASE nocturne"
 psql -U postgres -c "CREATE DATABASE nocturne_test"
 
 cp apps/api/.env.example apps/api/.env        # Windows PowerShell: Copy-Item apps/api/.env.example apps/api/.env
-npm run db:migrate                            # applies migrations/0001 … 0005
+npm run db:migrate                            # applies migrations/0001 … 0006
 npm run db:seed                               # the box office account and ten demo events, dated from today
 
 npm run dev:api                               # API on http://localhost:4000 (migrates first)
@@ -77,7 +81,7 @@ Vite forwards `/api` to the API, so open http://localhost:5174 and either create
 | --- | --- | --- |
 | Admin (box office) | `host@nocturne.app` | `Backstage#2026` |
 
-These come from `apps/api/.env.example`. Change them anywhere other than your own machine. The API refuses to start while a migration is pending, and refuses a `DATABASE_URL` that is not PostgreSQL.
+These come from `apps/api/.env.example`. Change them anywhere other than your own machine. In development emails are not sent: each one is written to `apps/api/outbox/` as an `.eml` file you can open in any mail client (set `EMAIL_TRANSPORT=smtp` and `SMTP_URL` to send them). The API refuses to start while a migration is pending, and refuses a `DATABASE_URL` that is not PostgreSQL.
 
 | Root script | Does |
 | --- | --- |
@@ -97,7 +101,7 @@ docker compose up --build -d
 docker compose --profile seed run --rm seed     # optional: box office account + demo programme
 ```
 
-Open http://localhost:8080. Compose starts PostgreSQL 16, waits for it to be healthy, runs the migrations once, starts the API when they succeed, and starts Nginx (the built web app plus a proxy for `/api`) when the API is healthy. A `db-backup` service writes a `pg_dump` into `./backups` every day; `scripts/db/restore.sh` puts one back. See [docs/dockerization.md](docs/dockerization.md).
+Open http://localhost:8080, and http://localhost:8025 for **Mailpit**, which catches every email the app sends until `SMTP_URL` points at a real provider. Compose starts PostgreSQL 16, waits for it to be healthy, runs the migrations once, starts the API when they succeed, and starts Nginx (the built web app plus a proxy for `/api`) when the API is healthy. A `db-backup` service writes a `pg_dump` into `./backups` every day; `scripts/db/restore.sh` puts one back. See [docs/dockerization.md](docs/dockerization.md).
 
 ## Payments
 
@@ -132,6 +136,25 @@ stateDiagram-v2
 
 Either way, every state change is written to an append-only ledger in the same transaction, refunds carry a stable idempotency key so a retry never refunds twice, and a payment that lands after its hold ran out re-takes the seats if they are still free or is refunded at once if they are not.
 
+## Notifications and email
+
+Whatever happens to a booking is told to its guest twice: in the app, behind the bell, and by email.
+
+| Event | In the app | Email subject |
+| --- | --- | --- |
+| Account created | Welcome to Nocturne | Welcome to Nocturne, Mira |
+| Booking confirmed (paid, or free) | Booking K7QF-2MXD confirmed | Your tickets for Ragas After Midnight · K7QF-2MXD |
+| Hold ran out unpaid | Your hold on Ragas After Midnight ran out | the same |
+| Guest cancelled | Booking K7QF-2MXD cancelled | the same, saying what is being refunded and to which card |
+| Refund settled | Refund of ₹2,500 sent | Refund of ₹2,500 for booking K7QF-2MXD |
+| Event withdrawn by the house | Ragas After Midnight has been cancelled | the same, with the refund |
+
+**A transactional outbox.** The notification and the email are written **in the same database transaction** as the change they describe, so a booking can never be confirmed without its email being queued, and a rolled-back payment never sends one. Each fact has a dedupe key (`booking_confirmed:booking:42`), so a webhook that arrives twice or a retried request notifies once. Emails are rendered when they are queued, in the display time zone (`DISPLAY_TIME_ZONE`), as branded HTML with a plain-text twin.
+
+**A dispatcher sends them.** Every few seconds it claims due emails with `FOR UPDATE SKIP LOCKED` and a 60-second lease, sends each outside any transaction, and records the outcome: **sent** with the server's Message-ID, a **retry** after 30 s, 1 min, 2 min… (at most an hour), or **failed** after `EMAIL_MAX_ATTEMPTS`, for the box office to look at and send again. Several API processes can run it at once without sending anything twice, and an email left half-sent by a crashed process is taken back when its lease runs out.
+
+`EMAIL_TRANSPORT` picks the way out: `smtp` (any server: Mailpit, SES, Postmark, Mailgun…; `smtp://` with STARTTLS or `smtps://`) or `file` (`.eml` files, the development default). Every email is marked `Auto-Submitted: auto-generated` so mail servers don't answer it.
+
 ## How it is built
 
 ```mermaid
@@ -146,6 +169,8 @@ flowchart LR
     R["routes + Zod validators<br/>(HTTP only)"] --> S["services<br/>(business rules)"]
     S --> Port["repository ports"] --> PG["PostgreSQL repositories<br/>+ unit of work"]
     S --> G["payment gateway port"]
+    S --> N["notifier<br/>(inbox + outbox, same transaction)"]
+    D["email dispatcher"] --> M["email sender port"]
   end
   G --> SB["sandbox gateway"]
   G --> ST["Stripe Checkout"]
@@ -153,17 +178,22 @@ flowchart LR
   UI -->|"JSON + Bearer JWT<br/>+ Idempotency-Key"| P --> R
   PG --> DB
   ST -.->|"signed webhooks"| R
+  N --> DB
+  D --> DB
+  M --> SMTP["SMTP: Mailpit / provider<br/>(.eml files in dev)"]
 ```
 
 ```
 apps/api/
-  migrations/       plain SQL, applied in order, checksummed (0001 accounts … 0005 idempotency keys)
+  migrations/       plain SQL, applied in order, checksummed (0001 accounts … 0006 notifications and email outbox)
   src/config/       env.ts: the whole configuration, validated with Zod
   src/db/           pool, withTransaction, the migration runner
   src/domain/       plain types and rules: events, bookings, payments, money in paise, the clock, problems
   src/repositories/ ports.ts (interfaces) and pg/ (SQL implementations, the unit of work)
   src/payments/     the gateway port, the sandbox gateway, the Stripe Checkout adapter, card checks
-  src/services/     auth, catalogue, bookings, payments, the hold sweeper, the demo seed
+  src/notifications/ the notifier and the email templates (HTML + plain text)
+  src/email/        the email sender port, SMTP and .eml file senders
+  src/services/     auth, catalogue, bookings, payments, notifications, the hold sweeper, the email dispatcher, the demo seed
   src/security/     password hashing, tokens, the sign-in throttle
   src/validators/   a Zod schema for every request body and query
   src/http/         the Express app, routes, middleware (auth, errors, idempotency), presenters
@@ -171,7 +201,7 @@ apps/api/
   tests/            unit/, integration/ (against a real PostgreSQL database), support/
 apps/web/src/
   app/              routes and the shell (glass top bar, tab bar on phones)
-  features/         session, programme, booking (sheet and payment step), tickets, boxoffice
+  features/         session, programme, booking (sheet and payment step), tickets, notifications (the bell), boxoffice (with the email outbox)
   lib/              HTTP client, API calls, money, dates, cards, categories, types
   ui/               Stepper (− / +), fields, tabs, buttons, sheet, modal, cover photo, perforation, barcode
   test/             MSW fake API, fixtures, render helper
@@ -179,7 +209,7 @@ tests/e2e/          Playwright journeys against the real API and database
 docker/, scripts/db/, compose.yaml
 ```
 
-Services depend on ports (`UnitOfWork`, `PaymentGateway`, `Clock`, `PasswordHasher`), never on PostgreSQL or Stripe directly; `container.ts` wires the real ones, and tests swap in a fixed clock or a misbehaving gateway. More in [docs/architecture.md](docs/architecture.md).
+Services depend on ports (`UnitOfWork`, `PaymentGateway`, `EmailSender`, `Clock`, `PasswordHasher`), never on PostgreSQL, Stripe or SMTP directly; `container.ts` wires the real ones, and tests swap in a fixed clock or a misbehaving gateway. More in [docs/architecture.md](docs/architecture.md).
 
 ## API
 
@@ -207,6 +237,13 @@ Every route except `/api/health`, `/api/auth/register`, `/api/auth/login` and th
 | GET | `/api/bookings/{id}` | the booker or an admin | One booking; anyone else gets the same `404` as for an id that does not exist |
 | GET | `/api/bookings` | admin | Every booking with its guest. Filters `event_id`, `status`, `q`; paging `limit`, `offset` |
 | POST | `/api/bookings/{id}/cancel` | the booker | Cancel: an unpaid hold is voided, a paid booking refunded |
+| GET | `/api/notifications` | signed in | Your notifications, newest first, with the unread count. Paging `limit`, `before` |
+| GET | `/api/notifications/unread-count` | signed in | `{unread: 3}`, for the badge |
+| POST | `/api/notifications/{id}/read` | the recipient | Mark one read (repeating it changes nothing) |
+| POST | `/api/notifications/read-all` | signed in | Mark all read → `{unread: 0}` |
+| GET | `/api/emails` | admin | The email outbox, newest first. Filter `status` (`queued`, `sending`, `sent`, `failed`); paging `limit`, `offset` |
+| GET | `/api/emails/{id}` | admin | One email with its text and HTML bodies |
+| POST | `/api/emails/{id}/retry` | admin | Queue a failed email again with fresh attempts (`409 email-not-failed` otherwise) |
 
 Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a stable `type`:
 
@@ -243,6 +280,10 @@ Validation failures are `422` with an `errors` list of `{field, message}`, which
 | Webhooks are genuine and applied once | Stripe signature check over the raw body; `webhook_events` deduplicates | `400 invalid-signature` |
 | Bookings are visible to their booker and the box office only | `BookingService.bookingFor` | `404` for anyone else |
 | The booking overview and ledgers are for the box office | `authorize("admin")` | `403` for guests, `401` without a token |
+| Every booking change is told to its guest, once | `Notifier` writes the notification and the queued email in the change's own transaction; `dedupe_key` is unique | |
+| Notifications are private | `NotificationService` filters by the signed-in account | `404` for anyone else's |
+| A queued email is sent by one worker at a time and retried with backoff | `EmailDispatcher`: `FOR UPDATE SKIP LOCKED`, a lease, `failed` after `EMAIL_MAX_ATTEMPTS` | |
+| The outbox is for the box office | `authorize("admin")` on `/api/emails` | `403` / `401` |
 | Repeated wrong passwords slow down | `LoginThrottle`, counted in the database per account and client | `429 too-many-attempts` + `Retry-After` |
 
 ## Security
@@ -255,23 +296,24 @@ Validation failures are `422` with an `errors` list of `{field, message}`, which
 - **No string-built SQL.** Every query uses bound parameters, and text searches escape `%`, `_` and `\`.
 - **Headers:** helmet on the API (`nosniff`, `DENY` framing, a strict referrer policy, no `X-Powered-By`); Nginx adds a Content-Security-Policy that allows scripts, styles, fonts, images and API calls from the app's own origin only.
 - **Secrets** come from the environment. `compose.yaml` refuses to start without `POSTGRES_PASSWORD` and `JWT_SECRET`, the seed job without an admin password, and there is no public way to become an admin.
+- **Emails** are rendered with every guest-supplied value HTML-escaped, previewed in the box office inside a sandboxed frame (no scripts), and SMTP credentials live only in `SMTP_URL`.
 - **Containers** run as unprivileged users (`node`, unprivileged Nginx) and ship no compilers. Runtime dependencies are audited in CI with `npm audit`.
 
 ## Tests
 
 ```bash
-npm run test:api          # 183 tests against PostgreSQL (TEST_DATABASE_URL), 94.5% statements
-npm run test:web          # 94 component and unit tests, 93.7% lines
-npm run test:e2e          # 12 Playwright journeys against the real API and database
+npm run test:api          # 224 tests against PostgreSQL (TEST_DATABASE_URL), 94.3% statements
+npm run test:web          # 109 component and unit tests, 93.4% lines
+npm run test:e2e          # 15 Playwright journeys against the real API and database
 ```
 
-The API suite runs against a real PostgreSQL database (`nocturne_test`): global setup rebuilds the schema through the migrations, and every test starts from empty tables. Time is a fixed clock the tests move by hand, which is how holds expire and events start on cue. The payment tests use the sandbox gateway and a deliberately unreliable one, and the Stripe tests use a recording fake of the Stripe client with real webhook signatures.
+The API suite runs against a real PostgreSQL database (`nocturne_test`): global setup rebuilds the schema through the migrations, and every test starts from empty tables. Time is a fixed clock the tests move by hand, which is how holds expire and events start on cue. The payment tests use the sandbox gateway and a deliberately unreliable one, and the Stripe tests use a recording fake of the Stripe client with real webhook signatures. The email tests send through a real SMTP server started inside the test (Nodemailer's `smtp-server`), including one that refuses the recipient, and drive the dispatcher's retries, lease recovery and concurrent runs.
 
-The end-to-end suite empties a dedicated `nocturne_e2e` database, migrates and seeds it, and starts the API and Vite on spare ports, so it runs beside a dev server. Locally it can use an installed browser: `E2E_CHANNEL=msedge npm run test:e2e` (or `chrome`); otherwise run `npx playwright install chromium` once.
+The end-to-end suite empties a dedicated `nocturne_e2e` database, migrates and seeds it, and starts the API and Vite on spare ports, so it runs beside a dev server. Its API writes emails as `.eml` files to a temporary folder, and a journey checks the bell, the outbox and the email file itself. Locally it can use an installed browser: `E2E_CHANNEL=msedge npm run test:e2e` (or `chrome`); otherwise run `npx playwright install chromium` once.
 
 The full report, with what each file covers, is in **[docs/TEST-REPORT.md](docs/TEST-REPORT.md)**.
 
-Work went **red → green → refactor**: every feature starts with a `test(...)` commit whose tests fail, followed by the `feat(...)` commit that makes them pass. Each piece of the rewrite lives on its own feature branch (accounts, catalogue, search, bookings, payments, Stripe, idempotency, checkout, end to end, Docker, CI, docs), so `git log` tells the story a step at a time.
+Work went **red → green → refactor**: every feature starts with a `test(...)` commit whose tests fail, followed by the `feat(...)` commit that makes them pass. Each piece of the rewrite lives on its own feature branch (accounts, catalogue, search, bookings, payments, Stripe, idempotency, checkout, end to end, Docker, CI, docs, notifications, email delivery, the bell and outbox in the web app, notifications in operations), so `git log` tells the story a step at a time.
 
 ## Pipeline
 
@@ -281,7 +323,7 @@ Work went **red → green → refactor**: every feature starts with a `test(...)
 2. **api tests**: the Vitest suite with coverage thresholds against a PostgreSQL 16 service container.
 3. **web tests and build**: Vitest with Testing Library and MSW, then the production builds.
 4. **end to end**: Playwright in Chromium against the real API on PostgreSQL 16, including the payment journeys and a 40-guest race for five seats.
-5. **compose smoke test**: builds both images, brings up database, migrations, API and Nginx, seeds, checks health, the Content-Security-Policy and an admin sign-in through Nginx, and takes a backup.
+5. **compose smoke test**: builds both images, brings up database, migrations, Mailpit, API and Nginx, seeds, checks health, the Content-Security-Policy and an admin sign-in through Nginx, registers a guest and finds their welcome email in Mailpit (delivered over SMTP), and takes a backup.
 
 JUnit and coverage reports, and the Playwright report with traces on failure, are uploaded as build artifacts.
 
@@ -292,6 +334,7 @@ JUnit and coverage reports, and the Playwright report with traces on failure, ar
 - **One lock order.** Anything that touches a booking, its event and its payment locks them in that order, so concurrent cancels, payments, webhooks and the sweeper cannot deadlock.
 - **Slow calls outside transactions.** Opening a payment or refunding talks to the gateway after the database work commits, so a slow gateway never holds a row lock; failures are recorded and retried.
 - **Holds instead of pay-first.** Taking seats off sale before payment means a guest never pays for seats that are gone; the ten-minute limit and the sweeper keep abandoned holds from blocking the house.
+- **An outbox, not "send after commit".** Emails are rows written with the change they describe and sent by a separate worker, so an SMTP outage never fails a booking or loses an email, and the box office can see every email's fate.
 - **Money in whole paise** (`integer` columns), converted to rupees only at the edge.
 - **Plain SQL migrations** with checksums and an advisory lock: an edited migration is refused, two deploys cannot migrate at once, and the API will not start on an old schema.
 - **Problem details for every error**, with a stable `type` the web app can branch on and the server's own sentence it can show.
@@ -306,6 +349,8 @@ JUnit and coverage reports, and the Playwright report with traces on failure, ar
 - **One currency per deployment** (`PAYMENT_CURRENCY`, rupees by default).
 - **The sandbox is a simulation.** It exercises every path (approve, decline, challenge, refund, outage) without moving money; real money needs the Stripe gateway with live keys and Stripe's own compliance steps.
 - **No separate event page.** The booking sheet is the event's detail view; there is no `/events/:id` address to share.
+- **Email is delivered at least once.** If a process dies after the SMTP server accepted an email but before it was marked sent, the email is sent again when its lease runs out. Guests have no email preferences or unsubscribe yet (every email is about a booking they made).
+- **The bell polls.** The unread count is checked every 30 seconds and right after the guest does anything; there is no push channel (WebSocket or server-sent events).
 - **Tokens cannot be revoked early.** Signing out forgets the token in the browser; the token stays valid until it expires (one day by default).
 
 ## Screenshots
@@ -320,7 +365,9 @@ JUnit and coverage reports, and the Playwright report with traces on failure, ar
 | **Booking sheet with − / +**<br>![Booking sheet](docs/screenshots/05-booking-sheet.png) | **Sign in**<br>![Sign in](docs/screenshots/01-sign-in.png) |
 | **Box office**<br>![Box office](docs/screenshots/08-box-office.png) | **New event**<br>![New event](docs/screenshots/09-new-event.png) |
 | **Add seats**<br>![Add seats](docs/screenshots/10-add-seats.png) | **Every booking, with who made it**<br>![Booking overview](docs/screenshots/13-bookings.png) |
-| **On a phone**<br><img src="docs/screenshots/11-phone.png" width="260" alt="Nocturne on a phone"> <img src="docs/screenshots/12-phone-cards.png" width="260" alt="Event cards on a phone"> | **My tickets on a phone**<br><img src="docs/screenshots/14-phone-tickets.png" width="260" alt="My tickets on a phone"> |
+| **The bell: confirmations, cancellations, refunds**<br>![Notifications](docs/screenshots/20-notifications.png) | **The confirmation email**<br>![Booking confirmed email](docs/screenshots/24-email-confirmed.png) |
+| **Box office › Emails: the outbox**<br>![Email outbox](docs/screenshots/22-emails.png) | **An email as the guest received it**<br>![Email preview](docs/screenshots/23-email-preview.png) |
+| **On a phone**<br><img src="docs/screenshots/11-phone.png" width="260" alt="Nocturne on a phone"> <img src="docs/screenshots/12-phone-cards.png" width="260" alt="Event cards on a phone"> | **My tickets on a phone**<br><img src="docs/screenshots/14-phone-tickets.png" width="260" alt="My tickets on a phone"> <img src="docs/screenshots/21-phone-notifications.png" width="260" alt="Notifications on a phone"> |
 
 Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full credits](apps/web/public/covers/credits.json)).
 
@@ -332,9 +379,9 @@ Photographs: Wikimedia Commons contributors under CC BY, CC BY-SA and CC0 ([full
 
 - **Planning.** Turning the assessment PDF into a design, and later planning the move of the engine from Python to Express and PostgreSQL without changing the web app's contract: the same routes, the same snake_case JSON and the same problem documents, so the frontend kept working while the backend was replaced underneath it.
 - **Tests first.** For each feature it wrote the failing tests from the brief's rules, ran them to confirm they failed for the right reason, then wrote the code that made them pass. The `test(...)` → `feat(...)` pairs on each feature branch are those steps.
-- **The hard parts.** The guarded seat updates and the concurrency tests, the migration runner, the lock order shared by bookings, payments, webhooks and the sweeper, the payment state machine and its ledger, refunds that survive a gateway outage, late payments after a hold expired, Stripe webhook verification, and Idempotency-Key replays.
+- **The hard parts.** The guarded seat updates and the concurrency tests, the migration runner, the lock order shared by bookings, payments, webhooks and the sweeper, the payment state machine and its ledger, refunds that survive a gateway outage, late payments after a hold expired, Stripe webhook verification, Idempotency-Key replays, and the notification outbox with its retrying, lease-based email dispatcher.
 - **Debugging.** For example a PostgreSQL type error in the booking insert (`operator is not unique: unknown * unknown`), a `#` in a password read as a comment by dotenv, tokens expiring when the test clock moved a day, and a check constraint that caught a late payment confirming an expired booking without clearing its expiry time. Each got a test before the fix.
-- **Frontend and design.** The "house lights down" visual design, and for the rewrite the payment step, hold countdown, OTP step and payment states in that same style, checked in a real browser.
+- **Frontend and design.** The "house lights down" visual design, and for the rewrite the payment step, hold countdown, OTP step and payment states in that same style, then the notification bell, the box office outbox and the branded emails, all checked in a real browser.
 - **DevOps and docs.** Dockerfiles, Nginx, Compose with migrations and backups, the GitHub Actions pipeline, the test report and these docs.
 
 **How the output was checked**

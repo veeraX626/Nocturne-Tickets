@@ -22,7 +22,7 @@ Validation failures are `422` with `errors: [{ field, message }]`. Nested fields
 | 402 | `payment-declined` (+ `decline_code`), `otp-incorrect` (+ `attempts_left`), `authentication-failed` | the card or the bank said no |
 | 403 | `forbidden` | a guest on an admin route; someone else cancelling your booking |
 | 404 | `not-found` | unknown ids, and other people's bookings and payments |
-| 409 | `event-code-taken`, `email-taken`, `not-enough-seats`, `sold-out`, `event-started`, `already-cancelled`, `hold-expired`, `already-paid`, `payment-closed`, `no-challenge`, `use-hosted-checkout` (+ `checkout_url`), `idempotency-in-progress` | the request is fine but the state does not allow it |
+| 409 | `event-code-taken`, `email-taken`, `not-enough-seats`, `sold-out`, `event-started`, `already-cancelled`, `hold-expired`, `already-paid`, `payment-closed`, `no-challenge`, `use-hosted-checkout` (+ `checkout_url`), `idempotency-in-progress`, `email-not-failed` | the request is fine but the state does not allow it |
 | 413 / 415 | `payload-too-large`, `unsupported-media-type` | |
 | 422 | `invalid-request`, `idempotency-key-reused` | field errors; the same Idempotency-Key sent with a different request |
 | 429 | `too-many-attempts` (+ `Retry-After` header) | too many wrong passwords |
@@ -110,3 +110,44 @@ Payment `status`: `requires_payment` → (`requires_action`) → `succeeded` →
 **Stripe gateway.** Booking returns `payment.checkout_url`, Stripe's hosted page; card details sent to `/confirm` are refused with `409 use-hosted-checkout`. Stripe sends the guest back to `PUBLIC_WEB_URL/tickets?payment={id}`, where the app calls `/sync`. `checkout.session.completed` and `async_payment_succeeded` settle the payment; `checkout.session.expired` and `async_payment_failed` expire the hold. Each webhook event id is applied once.
 
 **Late payments.** If money arrives after a hold expired, the booking is confirmed again if its seats can still be taken, and refunded at once if they cannot.
+
+## Notifications
+
+Everything that happens to your bookings, newest first. Each is written in the same transaction as the change it describes, and once per fact.
+
+`kind` is `welcome`, `booking_confirmed`, `hold_expired`, `booking_cancelled`, `refund_issued` or `event_withdrawn`.
+
+```json
+{ "id": 87, "kind": "booking_confirmed", "title": "Booking K7QF-2MXD confirmed",
+  "body": "2 tickets for Ragas After Midnight, Mon 15 Feb, 7:30 pm.", "booking_id": 42,
+  "link": "/tickets", "read_at": null, "created_at": "2026-12-12T18:20:00.000Z" }
+```
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /notifications` | signed in | `{items, unread}`. `limit` 1–100 (default 20); `before={id}` for the page after the last item you have |
+| `GET /notifications/unread-count` | signed in | `{unread}` |
+| `POST /notifications/{id}/read` | the recipient | the notification with `read_at` set; repeating it keeps the first time. Anyone else's id is `404` |
+| `POST /notifications/read-all` | signed in | `{unread: 0}` |
+
+## Emails (box office)
+
+Each notification also queues an email. A dispatcher sends queued emails every `EMAIL_DISPATCH_SECONDS`, retrying a failure after 30 s, 1 min, 2 min… (at most an hour) and giving up after `EMAIL_MAX_ATTEMPTS`.
+
+`status` is `queued` → `sending` → `sent`, or back to `queued` with `last_error` and a later `next_attempt_at`, or `failed`.
+
+```json
+{ "id": 311, "kind": "booking_confirmed", "to_address": "mira@example.com", "to_name": "Mira Kapoor",
+  "subject": "Your tickets for Ragas After Midnight · K7QF-2MXD", "status": "sent", "attempts": 1,
+  "next_attempt_at": "2026-12-12T18:20:00.000Z", "last_error": null,
+  "message_id": "<0c1e…@nocturne.local>", "created_at": "2026-12-12T18:20:00.000Z", "sent_at": "2026-12-12T18:20:04.000Z" }
+```
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /emails` | admin | `{items, total, limit, offset}`, newest first, without bodies. `status` filter; `limit` 1–100 (default 25), `offset` |
+| `GET /emails/{id}` | admin | adds `text_body` and `html_body` |
+| `POST /emails/{id}/retry` | admin | a `failed` email back to `queued` with `attempts: 0`; anything else is `409 email-not-failed` |
+
+Every email carries `X-Nocturne-Email: {id}` and `Auto-Submitted: auto-generated` headers.
+

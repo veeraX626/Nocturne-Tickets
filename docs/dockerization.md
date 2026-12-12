@@ -6,7 +6,7 @@ docker compose up --build -d
 docker compose --profile seed run --rm seed
 ```
 
-Open http://localhost:8080 (or `WEB_PORT`).
+Open http://localhost:8080 (or `WEB_PORT`). Emails the app sends are caught by Mailpit at http://localhost:8025 (or `MAILPIT_PORT`).
 
 ## Services
 
@@ -15,6 +15,7 @@ Open http://localhost:8080 (or `WEB_PORT`).
 | `db` | `postgres:16-alpine` | the database, data in the `pgdata` volume; healthy once `pg_isready` answers |
 | `migrate` | `nocturne-api` | runs `node dist/cli/migrate.js` once, then exits; starts when `db` is healthy |
 | `api` | `nocturne-api` | the Express API on port 4000 (not published); starts after `migrate` succeeds; health-checked on `/api/health` |
+| `mailpit` | `axllent/mailpit:v1.35` | an SMTP server on `mailpit:1025` that keeps every email and shows it at http://localhost:8025 (published on 127.0.0.1 only); the API waits for it to be healthy |
 | `web` | built from `apps/web/Dockerfile` | unprivileged Nginx on 8080: the built app, `/api` proxied to `api:4000`; starts when `api` is healthy |
 | `db-backup` | `postgres:16-alpine` | runs `scripts/db/backup.sh` every `BACKUP_INTERVAL_HOURS` into `./backups` |
 | `seed` | `nocturne-api` | profile `seed`: creates the box office account and the demo programme, then exits |
@@ -48,6 +49,14 @@ Compose reads `.env` beside `compose.yaml`. The API reads its environment; every
 | `HOLD_SWEEP_SECONDS` | `30` | how often the sweeper runs |
 | `PUBLIC_WEB_URL` | `http://localhost:5174` | where the browser reaches the app; Stripe's return links |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | unset | required when `PAYMENT_GATEWAY=stripe` |
+| `DISPLAY_TIME_ZONE` | `Asia/Kolkata` | the IANA zone times are written in, in notifications and emails |
+| `EMAIL_TRANSPORT` | `file` (`smtp` in Compose) | `smtp` sends through `SMTP_URL`; `file` writes `.eml` files to `EMAIL_OUTBOX_DIR` |
+| `SMTP_URL` | unset (`smtp://mailpit:1025` in Compose) | `smtp://user:pass@host:587` (STARTTLS when offered) or `smtps://user:pass@host:465`; required for `smtp` |
+| `EMAIL_FROM` | `Nocturne <tickets@nocturne.local>` | the sender; must be an address, optionally with a name |
+| `EMAIL_OUTBOX_DIR` | `outbox` | where the `file` transport writes |
+| `EMAIL_DISPATCH_SECONDS` | `5` | how often the dispatcher looks for due emails |
+| `EMAIL_MAX_ATTEMPTS` | `6` | attempts before an email is marked `failed` (retries after 30 s, 1 min, 2 min…) |
+| `MAILPIT_PORT` | `8025` | Compose only: where Mailpit's web UI is published |
 
 ## Stripe in Docker
 
@@ -58,6 +67,17 @@ stripe listen --forward-to localhost:8080/api/payments/webhooks/stripe
 ```
 
 and its printed `whsec_…` secret goes into `STRIPE_WEBHOOK_SECRET`.
+
+## Email in Docker
+
+Out of the box the API sends over SMTP to the bundled Mailpit, so every welcome, confirmation and refund email can be read at http://localhost:8025 without reaching anyone's inbox. To deliver for real, set your provider's URL in `.env`:
+
+```bash
+SMTP_URL=smtps://apikey:secret@smtp.example.com:465
+EMAIL_FROM="Nocturne <tickets@your-domain.example>"
+```
+
+and recreate the API (`docker compose up -d api`). Mailpit then simply receives nothing; remove it from `compose.yaml` if you like. The box office's **Emails** tab shows each email's status and last error, and can send a failed one again.
 
 ## Backups and restore
 
