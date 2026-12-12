@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,7 @@ from nocturne.catalogue.models import Event
 from nocturne.catalogue.schemas import EventDraft
 from nocturne.catalogue.search import SearchCriteria
 from nocturne.problems import Conflict, InvalidRequest, NotFound
+from nocturne.timekeeping import utcnow
 
 
 class EventCodeTaken(Conflict):
@@ -49,11 +50,11 @@ class CatalogueService:
     def programme(self, *, include_past: bool = False) -> Sequence[Event]:
         query = live_events().order_by(Event.starts_at, Event.id)
         if not include_past:
-            query = query.where(Event.starts_at > datetime.now(UTC))
+            query = query.where(Event.starts_at > utcnow())
         return self._session.scalars(query).all()
 
     def search(self, criteria: SearchCriteria) -> Sequence[Event]:
-        upcoming = live_events().where(Event.starts_at > datetime.now(UTC))
+        upcoming = live_events().where(Event.starts_at > utcnow())
         query = criteria.narrow(upcoming).order_by(Event.starts_at, Event.id)
         return self._session.scalars(query).all()
 
@@ -85,7 +86,7 @@ class CatalogueService:
 
     def withdraw(self, event_id: int) -> Event:
         event = self.get(event_id)
-        event.withdrawn_at = datetime.now(UTC)
+        event.withdrawn_at = utcnow()
         for listener in self._on_withdraw:
             listener(self._session, event)
         self._session.commit()
@@ -95,7 +96,7 @@ class CatalogueService:
 
     @staticmethod
     def _refuse_past_start(starts_at: datetime) -> None:
-        if starts_at <= datetime.now(UTC):
+        if starts_at <= utcnow():
             raise StartsInThePast("An event has to start in the future.")
 
     def _refuse_taken_code(self, code: str, other_than: int | None = None) -> None:

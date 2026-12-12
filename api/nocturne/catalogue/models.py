@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -8,6 +8,7 @@ from sqlalchemy import CheckConstraint, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from nocturne.db import Base, Money, UTCDateTime
+from nocturne.timekeeping import utcnow
 
 
 class Category(StrEnum):
@@ -17,10 +18,6 @@ class Category(StrEnum):
     THEATRE = "theatre"
     WORKSHOP = "workshop"
     FESTIVAL = "festival"
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Event(Base):
@@ -59,7 +56,7 @@ class Event(Base):
     price: Mapped[Decimal] = mapped_column(Money())
     seats_available: Mapped[int] = mapped_column(Integer)
     capacity: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     withdrawn_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
     def has_started(self, now: datetime) -> bool:

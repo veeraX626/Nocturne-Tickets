@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import jwt
 
 from nocturne.problems import Unauthenticated
+from nocturne.timekeeping import utcnow
 
 ALGORITHM = "HS256"
 
@@ -24,7 +25,7 @@ class TokenIssuer:
         self._ttl = timedelta(minutes=ttl_minutes)
 
     def issue(self, account_id: int) -> IssuedToken:
-        issued_at = datetime.now(UTC)
+        issued_at = utcnow()
         claims = {"sub": str(account_id), "iat": issued_at, "exp": issued_at + self._ttl}
         token = jwt.encode(claims, self._secret, algorithm=ALGORITHM)
         return IssuedToken(token, int(self._ttl.total_seconds()))

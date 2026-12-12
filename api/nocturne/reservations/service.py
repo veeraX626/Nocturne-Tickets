@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -14,6 +13,7 @@ from nocturne.catalogue.service import CatalogueService
 from nocturne.problems import Conflict, Forbidden, NotFound
 from nocturne.reservations import seats
 from nocturne.reservations.models import Booking, BookingStatus
+from nocturne.timekeeping import utcnow
 
 
 class EventStarted(Conflict):
@@ -50,7 +50,7 @@ class BookingService:
         self._catalogue = CatalogueService(session)
 
     def book(self, guest: Account, event_id: int, tickets: int) -> Booking:
-        now = datetime.now(UTC)
+        now = utcnow()
         event = self._catalogue.get(event_id)
         if event.has_started(now):
             raise EventStarted(f"{event.name} has already started, so it can no longer be booked.")
@@ -85,7 +85,7 @@ class BookingService:
         return self._session.scalars(query).all()
 
     def cancel(self, guest: Account, booking_id: int) -> Booking:
-        now = datetime.now(UTC)
+        now = utcnow()
         booking = self._session.get(Booking, booking_id)
         if booking is None:
             raise NotFound(f"There is no booking with id {booking_id}.")
@@ -114,7 +114,7 @@ class BookingService:
 
     def add_seats(self, event_id: int, extra: int) -> Event:
         event = self._catalogue.get(event_id)
-        if not seats.add(self._session, event.id, extra, datetime.now(UTC)):
+        if not seats.add(self._session, event.id, extra, utcnow()):
             self._session.rollback()
             raise EventStarted(f"{event.name} has already started; seats can't be added now.")
         self._session.commit()
@@ -127,6 +127,6 @@ def void_bookings(session: Session, event: Event) -> None:
     session.execute(
         update(Booking)
         .where(Booking.event_id == event.id, Booking.status == BookingStatus.CONFIRMED)
-        .values(status=BookingStatus.CANCELLED, cancelled_at=datetime.now(UTC))
+        .values(status=BookingStatus.CANCELLED, cancelled_at=utcnow())
         .execution_options(synchronize_session="fetch")
     )

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from nocturne.catalogue.models import Event
 from nocturne.db import Base, Money, UTCDateTime
+from nocturne.timekeeping import utcnow
 
 # No 0/O or 1/I: references get read out over the phone at the door.
 REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -18,10 +19,6 @@ REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 def new_reference() -> str:
     raw = "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(8))
     return f"{raw[:4]}-{raw[4:]}"
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class BookingStatus(StrEnum):
@@ -45,7 +42,7 @@ class Booking(Base):
     unit_price: Mapped[Decimal] = mapped_column(Money())
     total_price: Mapped[Decimal] = mapped_column(Money())
     status: Mapped[str] = mapped_column(String(10), default=BookingStatus.CONFIRMED)
-    booked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    booked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
     event: Mapped[Event] = relationship(lazy="joined")
