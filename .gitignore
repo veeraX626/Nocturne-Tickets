@@ -39,3 +39,6 @@ apps/*/coverage/
 apps/*/*-report.xml
 tests/e2e/test-results/
 tests/e2e/playwright-report/
+
+# Database dumps from scripts/db/backup.sh
+backups/
