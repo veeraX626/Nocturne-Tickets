@@ -1,0 +1,99 @@
+"""Use cases for the programme of events. Knows nothing about HTTP."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from sqlalchemy import Select, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from nocturne.catalogue.models import Event
+from nocturne.catalogue.schemas import EventDraft
+from nocturne.problems import Conflict, InvalidRequest, NotFound
+
+
+class EventCodeTaken(Conflict):
+    slug = "event-code-taken"
+
+
+class StartsInThePast(InvalidRequest):
+    slug = "starts-in-the-past"
+
+
+def live_events() -> Select[Event]:
+    """Events that have not been withdrawn."""
+    return select(Event).where(Event.withdrawn_at.is_(None))
+
+
+class CatalogueService:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    # -- reading --------------------------------------------------------------
+
+    def get(self, event_id: int) -> Event:
+        event = self._session.scalars(live_events().where(Event.id == event_id)).first()
+        if event is None:
+            raise NotFound(f"There is no event with id {event_id}.")
+        return event
+
+    def programme(self, *, include_past: bool = False) -> Sequence[Event]:
+        query = live_events().order_by(Event.starts_at, Event.id)
+        if not include_past:
+            query = query.where(Event.starts_at > datetime.now(UTC))
+        return self._session.scalars(query).all()
+
+    # -- writing --------------------------------------------------------------
+
+    def schedule(self, draft: EventDraft) -> Event:
+        self._refuse_past_start(draft.starts_at)
+        self._refuse_taken_code(draft.code)
+        event = Event(
+            **draft.model_dump(exclude={"seats_available"}),
+            seats_available=draft.seats_available,
+            capacity=draft.seats_available,
+        )
+        self._session.add(event)
+        self._commit(draft.code)
+        return event
+
+    def replace_details(self, event_id: int, draft: EventDraft) -> Event:
+        """PUT semantics for the descriptive fields. Seats only move via bookings
+        and add-seats, so ``seats_available`` in the draft is ignored here."""
+        event = self.get(event_id)
+        if draft.starts_at != event.starts_at:
+            self._refuse_past_start(draft.starts_at)
+        self._refuse_taken_code(draft.code, other_than=event.id)
+        for field, value in draft.model_dump(exclude={"seats_available"}).items():
+            setattr(event, field, value)
+        self._commit(draft.code)
+        return event
+
+    def withdraw(self, event_id: int) -> Event:
+        event = self.get(event_id)
+        event.withdrawn_at = datetime.now(UTC)
+        self._session.commit()
+        return event
+
+    # -- rules ----------------------------------------------------------------
+
+    @staticmethod
+    def _refuse_past_start(starts_at: datetime) -> None:
+        if starts_at <= datetime.now(UTC):
+            raise StartsInThePast("An event has to start in the future.")
+
+    def _refuse_taken_code(self, code: str, other_than: int | None = None) -> None:
+        query = live_events().where(Event.code == code)
+        if other_than is not None:
+            query = query.where(Event.id != other_than)
+        if self._session.scalars(query).first() is not None:
+            raise EventCodeTaken(f'Event code "{code}" is already in use.')
+
+    def _commit(self, code: str) -> None:
+        try:
+            self._session.commit()
+        except IntegrityError as exc:  # lost a race for the same code
+            self._session.rollback()
+            raise EventCodeTaken(f'Event code "{code}" is already in use.') from exc

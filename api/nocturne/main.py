@@ -12,6 +12,7 @@ from sqlalchemy import text
 from nocturne.accounts.passwords import PasswordHasher
 from nocturne.accounts.router import router as accounts_router
 from nocturne.accounts.service import AccountService
+from nocturne.catalogue.router import router as catalogue_router
 from nocturne.config import Settings
 from nocturne.db import build_engine, build_session_factory
 from nocturne.problems import install_problem_handlers
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_problem_handlers(app)
     app.include_router(accounts_router)
+    app.include_router(catalogue_router)
 
     @app.get("/api/health", tags=["service"])
     def health() -> dict[str, str]:
