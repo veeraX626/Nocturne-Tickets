@@ -30,3 +30,7 @@ Thumbs.db
 api/pytest-report.xml
 web/vitest-report.xml
 .taste-skill/
+
+# Playwright
+web/test-results/
+web/playwright-report/
