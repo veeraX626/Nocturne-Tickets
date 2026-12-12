@@ -90,3 +90,14 @@ def plant_event(app: Any, **overrides: Any) -> int:
         session.add(event)
         session.commit()
         return int(event.id)
+
+
+def reschedule_directly(app: Any, event_id: int, starts_at: datetime) -> None:
+    """Move an event's start time without going through the API (which forbids the past)."""
+    from nocturne.catalogue.models import Event
+
+    with app.state.session_factory() as session:
+        event = session.get(Event, event_id)
+        assert event is not None
+        event.starts_at = starts_at
+        session.commit()
