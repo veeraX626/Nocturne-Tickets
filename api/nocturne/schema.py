@@ -7,6 +7,7 @@ from typing import Literal
 
 from sqlalchemy import Engine
 
+from nocturne import models  # noqa: F401 - registers every table on Base.metadata
 from nocturne.db import Base
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"

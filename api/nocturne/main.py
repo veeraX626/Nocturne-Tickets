@@ -9,6 +9,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from nocturne.accounts.passwords import PasswordHasher
+from nocturne.accounts.router import router as accounts_router
+from nocturne.accounts.service import AccountService
 from nocturne.config import Settings
 from nocturne.db import build_engine, build_session_factory
 from nocturne.problems import install_problem_handlers
@@ -28,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         prepare_schema(engine, settings.schema_mode)
+        _open_house(app, settings)
         yield
         engine.dispose()
 
@@ -58,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     install_problem_handlers(app)
+    app.include_router(accounts_router)
 
     @app.get("/api/health", tags=["service"])
     def health() -> dict[str, str]:
@@ -66,3 +71,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "database": "reachable"}
 
     return app
+
+
+def _open_house(app: FastAPI, settings: Settings) -> None:
+    """Start-up chores that need the schema in place: the house admin account."""
+    if settings.admin_email and settings.admin_password:
+        with app.state.session_factory() as session:
+            AccountService(session, PasswordHasher(settings.bcrypt_rounds)).ensure_house_account(
+                settings.admin_email,
+                settings.admin_password.get_secret_value(),
+                settings.admin_name,
+            )

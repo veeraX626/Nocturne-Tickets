@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from nocturne.config import Settings
 from nocturne.main import create_app
 
-ADMIN_EMAIL = "host@nocturne.test"
+ADMIN_EMAIL = "host@nocturne.app"
 ADMIN_PASSWORD = "Backstage#2026"
 
 
