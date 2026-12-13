@@ -13,6 +13,7 @@ import { isAdmin, type User } from "../domain/user.js";
 import type { Notifier } from "../notifications/notifier.js";
 import type { Repositories, UnitOfWork } from "../repositories/ports.js";
 import type { PaymentService } from "./payment-service.js";
+import type { TicketService } from "./ticket-service.js";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,6 +40,7 @@ export class BookingService {
     private readonly payments: PaymentService,
     private readonly holdMinutes: number,
     private readonly notifier: Notifier,
+    private readonly tickets: TicketService,
   ) {}
 
   /**
@@ -49,16 +51,33 @@ export class BookingService {
    */
   async book(user: User, eventId: number, tickets: number): Promise<BookingWithEvent> {
     const now = this.clock.now();
+    const closed: string[] = [];
     const id = await this.uow.transaction(async (repos) => {
+      // Lazy expiry: holds on this event that ran out are released first, so
+      // an abandoned checkout never blocks a buyer between sweeper runs.
+      // Locks follow the usual order (booking, then event, then payment).
+      for (const lapsed of await repos.bookings.lockLapsedHolds(now, 100, eventId)) {
+        const payment = lapsed.payment ? await repos.payments.lock(lapsed.payment.id) : undefined;
+        if (payment?.gatewayRef) closed.push(payment.gatewayRef);
+        await this.payments.expireHold(repos, lapsed, payment, now);
+      }
       const event = await repos.events.takeSeats(eventId, tickets, now);
       if (!event) throw seatRefusal(await repos.events.findLive(eventId), eventId, tickets, now);
+      // Without gateway keys a priced booking is refused (503) and rolled back: no seats are held.
+      if (event.pricePaise > 0) this.payments.assertReady();
       const bookingId = await this.insertBooking(repos, user, event, tickets, now);
-      if (event.pricePaise > 0) await this.payments.newPaymentFor(repos, bookingId, event.pricePaise * tickets, now);
-      else await this.notifier.bookingConfirmed(repos, bookingId, now);
+      if (event.pricePaise > 0) {
+        await this.payments.newPaymentFor(repos, bookingId, event.pricePaise * tickets, now);
+      } else {
+        await this.tickets.issue(repos, { id: bookingId, eventId: event.id, tickets }, now);
+        await this.notifier.bookingConfirmed(repos, bookingId, now);
+      }
       return bookingId;
     });
+    for (const ref of closed) await this.payments.closeQuietly(ref);
     const booking = (await this.uow.repos.bookings.findWithEvent(id))!;
-    if (!booking.payment) return booking;
+    // Order-based gateways (Razorpay) open the order at the pay step instead.
+    if (!booking.payment || this.payments.opensOnDemand) return booking;
     await this.payments.open(booking, user);
     return (await this.uow.repos.bookings.findWithEvent(id))!;
   }
@@ -130,6 +149,7 @@ export class BookingService {
       }
       await repos.bookings.markCancelled(booking.id, now);
       await repos.events.returnSeats(booking.eventId, booking.tickets, now);
+      await this.tickets.cancel(repos, booking.id);
       const plan = await this.payments.release(repos, booking.id, now, "cancelled_by_guest");
       await this.notifier.bookingCancelled(repos, booking.id, now);
       return plan;
@@ -143,6 +163,7 @@ export class BookingService {
   readonly voidBookingsOf = async (repos: Repositories, event: Event, now: Date): Promise<void> => {
     const cancelled = await repos.bookings.cancelLiveForEvent(event.id, now);
     for (const booking of cancelled) {
+      await this.tickets.cancel(repos, booking.id);
       await this.payments.release(repos, booking.id, now, "event_withdrawn");
       await this.notifier.eventWithdrawn(repos, booking.id, now);
     }

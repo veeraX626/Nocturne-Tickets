@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { problems } from "../../domain/errors.js";
 import type { NotificationService } from "../../services/notification-service.js";
@@ -22,16 +22,22 @@ export function notificationRoutes(notifications: NotificationService): Router {
     response.json({ unread: await notifications.unreadCount(currentUser(response)) });
   });
 
-  router.post("/read-all", async (_request, response) => {
+  // PATCH is the documented verb; POST stays for clients built before it.
+  const readAll: RequestHandler = async (_request, response) => {
     await notifications.markAllRead(currentUser(response));
     response.json({ unread: 0 });
-  });
+  };
+  router.patch("/read-all", readAll);
+  router.post("/read-all", readAll);
 
-  router.post("/:id/read", async (request, response) => {
+  // Someone else's notification answers 404, exactly like one that does not exist.
+  const readOne: RequestHandler = async (request, response) => {
     const id = parseId(request.params.id);
-    if (id === undefined) throw problems.notFound(`There is no notification with id ${request.params.id}.`);
+    if (id === undefined) throw problems.notFound(`There is no notification with id ${String(request.params.id)}.`);
     response.json(presentNotification(await notifications.markRead(currentUser(response), id)));
-  });
+  };
+  router.patch("/:id/read", readOne);
+  router.post("/:id/read", readOne);
 
   return router;
 }

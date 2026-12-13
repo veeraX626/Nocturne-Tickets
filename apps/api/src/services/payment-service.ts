@@ -17,6 +17,24 @@ import { hasExpired } from "../payments/cards.js";
 import type { Card, CheckoutState, PaymentGateway } from "../payments/gateway.js";
 import type { Notifier } from "../notifications/notifier.js";
 import type { Repositories, UnitOfWork } from "../repositories/ports.js";
+import type { TicketService } from "./ticket-service.js";
+
+/** What the browser needs to open an order-based checkout (Razorpay). */
+export interface CheckoutOrder {
+  booking: BookingWithEvent;
+  orderId: string;
+  keyId: string;
+  amountPaise: number;
+  currency: string;
+  customer: { name: string; email: string };
+}
+
+/** What the browser brings back from checkout: unproven until the signature checks out. */
+export interface CheckoutProof {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}
 
 export type ConfirmInput = { card: Card } | { otp: string };
 
@@ -38,10 +56,116 @@ export class PaymentService {
     private readonly clock: Clock,
     private readonly currency: string,
     private readonly notifier: Notifier,
+    private readonly tickets: TicketService,
   ) {}
 
   get gatewayName() {
     return this.gateway.name;
+  }
+
+  /** Orders are created at the pay step (see {@link order}), not when seats are held. */
+  get opensOnDemand(): boolean {
+    return this.gateway.opensOnDemand === true;
+  }
+
+  /** Refuse with 503 when the gateway has no keys, rather than ever faking a payment. */
+  assertReady(): void {
+    if (this.gateway.configured === false) {
+      throw problems.unavailable(
+        "payments-not-configured",
+        "Online payments are not set up on this server yet (missing gateway keys). No seats were held and nothing was charged.",
+      );
+    }
+  }
+
+  // -- order-based checkout (Razorpay) -------------------------------------------
+
+  /**
+   * POST /api/payments/orders: the order for the guest's own, still-held
+   * booking. The amount comes from the database, never from the browser.
+   * The gateway call happens outside any transaction; asking twice returns
+   * the same order.
+   */
+  async order(user: User, bookingId: number): Promise<CheckoutOrder> {
+    this.assertReady();
+    const noSuchBooking = problems.notFound(`There is no booking with id ${bookingId}.`);
+    let booking = await this.uow.repos.bookings.findWithEvent(bookingId);
+    if (!booking || booking.userId !== user.id) throw noSuchBooking;
+    const now = this.clock.now();
+    if (booking.status === "pending" && effectiveStatus(booking, now) === "expired") {
+      await this.expireIfLapsed(booking.id);
+      booking = (await this.uow.repos.bookings.findWithEvent(bookingId))!;
+    }
+    if (booking.status === "confirmed") throw problems.conflict("already-paid", `Booking ${booking.reference} is already paid.`);
+    if (booking.status === "expired") {
+      throw problems.conflict("hold-expired", "Your seats were held for a limited time and that time is up. Please book again.");
+    }
+    if (booking.status !== "pending" || !booking.payment || !isOpen(booking.payment)) {
+      throw problems.conflict("payment-closed", `Booking ${booking.reference} was cancelled, so it can no longer be paid.`);
+    }
+    if (!this.gateway.verifyCheckout) {
+      throw problems.conflict("use-card-checkout", "This server takes payments on its own card form, not through an order.");
+    }
+    let payment = booking.payment;
+    if (!payment.gatewayRef) {
+      // If the gateway cannot be reached, open() releases the seats and answers 502.
+      await this.open(booking, user);
+      payment = (await this.uow.repos.payments.findById(payment.id))!;
+    }
+    return {
+      booking,
+      orderId: payment.gatewayRef!,
+      keyId: this.gateway.publicKey ?? "",
+      amountPaise: payment.amountPaise,
+      currency: payment.currency,
+      customer: { name: user.fullName, email: user.email },
+    };
+  }
+
+  /**
+   * POST /api/payments/verify: the browser says checkout succeeded. Only a
+   * valid signature over "<order_id>|<payment_id>" is believed; then, in one
+   * transaction, the payment is captured, the booking confirmed, a ticket
+   * issued per seat and the guest notified. Replays change nothing.
+   */
+  async verify(user: User, proof: CheckoutProof): Promise<BookingWithEvent> {
+    this.assertReady();
+    const known = await this.uow.repos.payments.findByGatewayRef(this.gateway.name, proof.orderId);
+    const owner = known && (await this.uow.repos.bookings.findWithEvent(known.bookingId));
+    if (!known || !owner || owner.userId !== user.id) throw problems.notFound(`There is no order ${proof.orderId} on your account.`);
+    if (!this.gateway.verifyCheckout?.(proof.orderId, proof.paymentId, proof.signature)) {
+      throw problems.badRequest("invalid-signature", "The payment signature could not be verified, so nothing was confirmed.");
+    }
+    const refundDue = await this.uow.transaction(async (repos) => {
+      const now = this.clock.now();
+      const booking = (await repos.bookings.lockWithEvent(known.bookingId))!;
+      const payment = (await repos.payments.lock(known.id))!;
+      if (wasCharged(payment)) return payment.status !== "succeeded" || booking.status !== "confirmed";
+      // The hold ran out while the guest paid: release it first, then settle() tries to take the seats again.
+      if (booking.status === "pending" && effectiveStatus(booking, now) === "expired") {
+        await this.expireHold(repos, booking, undefined, now);
+        booking.status = "expired";
+      }
+      return (await this.settle(repos, booking, payment, { gatewayPaymentRef: proof.paymentId, brand: null, last4: null }, now)) === "refund-due";
+    });
+    if (refundDue) {
+      await this.refund(known.id);
+      throw problems.conflict(
+        "hold-expired",
+        "Your payment arrived after the seats were released and they have since sold, so it is being refunded in full.",
+      );
+    }
+    return (await this.uow.repos.bookings.findWithEvent(known.bookingId))!;
+  }
+
+  private async expireIfLapsed(bookingId: number): Promise<void> {
+    await this.uow.transaction(async (repos) => {
+      const now = this.clock.now();
+      const booking = await repos.bookings.lockWithEvent(bookingId);
+      if (!booking || booking.status !== "pending" || effectiveStatus(booking, now) !== "expired") return;
+      const payment = booking.payment ? await repos.payments.lock(booking.payment.id) : undefined;
+      await this.expireHold(repos, booking, payment, now);
+    });
   }
 
   // -- opening ---------------------------------------------------------------
@@ -193,6 +317,7 @@ export class PaymentService {
 
     if (booking.status === "pending" || (booking.status === "expired" && (await repos.events.takeSeats(booking.eventId, booking.tickets, now)))) {
       await repos.bookings.markConfirmed(booking.id, now);
+      await this.tickets.issue(repos, booking, now);
       await this.notifier.bookingConfirmed(repos, booking.id, now);
       return "confirmed";
     }
@@ -237,6 +362,21 @@ export class PaymentService {
       const payment = (await repos.payments.lock(known.id))!;
       if (checkout.state === "expired") {
         if (booking.status === "pending") await this.expireHold(repos, booking, payment, now);
+        return false;
+      }
+      if (checkout.state === "failed") {
+        // A failed attempt leaves the hold open: the guest can try again until it lapses.
+        if (!isOpen(payment)) return false;
+        await repos.payments.markDeclined(payment.id, { code: checkout.code, message: checkout.message, brand: null, last4: null }, now);
+        await repos.payments.record({
+          paymentId: payment.id,
+          kind: "decline",
+          amountPaise: payment.amountPaise,
+          gatewayRef: checkout.gatewayPaymentRef,
+          detail: { code: checkout.code },
+          at: now,
+        });
+        await this.notifier.paymentFailed(repos, booking.id, checkout.gatewayPaymentRef, now);
         return false;
       }
       if (wasCharged(payment)) return false; // already applied

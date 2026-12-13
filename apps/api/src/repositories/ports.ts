@@ -6,6 +6,7 @@ import type { Booking, BookingCriteria, BookingWithEvent, GuestBooking, NewBooki
 import type { Event, EventDraft, SearchCriteria } from "../domain/event.js";
 import type { GatewayName, LedgerEntry, LedgerKind, Payment, PaymentStatus } from "../domain/payment.js";
 import type { EmailStatus, NewEmail, NewNotification, Notification, OutboxEmail } from "../domain/notification.js";
+import type { NewTicket, Ticket, TicketAtDoor } from "../domain/ticket.js";
 import type { NewUser, Role, User } from "../domain/user.js";
 
 export interface UserRepository {
@@ -56,8 +57,8 @@ export interface BookingRepository {
   markCancelled(id: number, at: Date): Promise<void>;
   markConfirmed(id: number, at: Date): Promise<void>;
   markExpired(id: number, at: Date): Promise<void>;
-  /** Pending bookings whose hold has lapsed, locked (skipping any already locked). */
-  lockLapsedHolds(now: Date, limit: number): Promise<BookingWithEvent[]>;
+  /** Pending bookings whose hold has lapsed (of one event, if given), locked (skipping any already locked). */
+  lockLapsedHolds(now: Date, limit: number, eventId?: number): Promise<BookingWithEvent[]>;
   /** Cancel every pending or confirmed booking of an event; returns them. */
   cancelLiveForEvent(eventId: number, at: Date): Promise<Booking[]>;
 }
@@ -68,9 +69,10 @@ export interface PaymentRepository {
   lock(id: number): Promise<Payment | undefined>;
   lockForBooking(bookingId: number): Promise<Payment | undefined>;
   findByGatewayRef(gateway: GatewayName, gatewayRef: string): Promise<Payment | undefined>;
-  attachIntent(id: number, gatewayRef: string, checkoutUrl: string | null, at: Date): Promise<void>;
+  /** False when the payment already has an intent (the first one stays). */
+  attachIntent(id: number, gatewayRef: string, checkoutUrl: string | null, at: Date): Promise<boolean>;
   markSucceeded(id: number, details: { gatewayPaymentRef: string; brand: string | null; last4: string | null }, at: Date): Promise<void>;
-  markDeclined(id: number, details: { code: string; message: string; brand: string; last4: string }, at: Date): Promise<void>;
+  markDeclined(id: number, details: { code: string; message: string; brand: string | null; last4: string | null }, at: Date): Promise<void>;
   markRequiresAction(id: number, details: { brand: string; last4: string }, at: Date): Promise<void>;
   recordChallengeMiss(id: number, attempts: number, at: Date): Promise<void>;
   setStatus(id: number, status: PaymentStatus, at: Date): Promise<void>;
@@ -128,6 +130,18 @@ export interface EmailOutboxRepository {
   requeue(id: number, at: Date): Promise<OutboxEmail | undefined>;
 }
 
+export interface TicketRepository {
+  /** Insert tickets; seats already ticketed are skipped. Returns how many were created. */
+  insertMany(tickets: NewTicket[], at: Date): Promise<number>;
+  listForBookings(bookingIds: number[]): Promise<Ticket[]>;
+  /** Cancel the booking's still-valid tickets. Returns how many. */
+  cancelForBooking(bookingId: number): Promise<number>;
+  /** Atomically admit a valid ticket; undefined when it was not valid (or does not exist). */
+  checkIn(ticketCode: string, by: number, at: Date): Promise<TicketAtDoor | undefined>;
+  findAtDoor(ticketCode: string): Promise<TicketAtDoor | undefined>;
+  doorCount(eventId?: number): Promise<{ checkedIn: number; admissible: number }>;
+}
+
 export interface Repositories {
   users: UserRepository;
   loginFailures: LoginFailureRepository;
@@ -137,6 +151,7 @@ export interface Repositories {
   idempotency: IdempotencyRepository;
   notifications: NotificationRepository;
   emails: EmailOutboxRepository;
+  tickets: TicketRepository;
 }
 
 /**

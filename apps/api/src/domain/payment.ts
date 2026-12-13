@@ -8,7 +8,7 @@
  *        └──hold expires / booking cancelled──▶ canceled
  */
 export type PaymentStatus = "requires_payment" | "requires_action" | "succeeded" | "canceled" | "refund_pending" | "refunded";
-export type GatewayName = "sandbox" | "stripe";
+export type GatewayName = "sandbox" | "stripe" | "razorpay";
 export type LedgerKind = "charge" | "decline" | "challenge" | "refund" | "void";
 
 export interface Payment {

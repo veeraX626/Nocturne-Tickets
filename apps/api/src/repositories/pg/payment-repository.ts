@@ -80,8 +80,13 @@ export class PgPaymentRepository implements PaymentRepository {
     return this.one("SELECT * FROM payments WHERE gateway = $1 AND gateway_ref = $2", [gateway, gatewayRef]);
   }
 
-  async attachIntent(id: number, gatewayRef: string, checkoutUrl: string | null, at: Date): Promise<void> {
-    await this.db.query("UPDATE payments SET gateway_ref = $2, checkout_url = $3, updated_at = $4 WHERE id = $1", [id, gatewayRef, checkoutUrl, at]);
+  async attachIntent(id: number, gatewayRef: string, checkoutUrl: string | null, at: Date): Promise<boolean> {
+    // Only the first intent sticks: two racing "open" calls cannot swap the order under the guest.
+    const { rowCount } = await this.db.query(
+      "UPDATE payments SET gateway_ref = $2, checkout_url = $3, updated_at = $4 WHERE id = $1 AND gateway_ref IS NULL",
+      [id, gatewayRef, checkoutUrl, at],
+    );
+    return rowCount === 1;
   }
 
   async markSucceeded(id: number, details: { gatewayPaymentRef: string; brand: string | null; last4: string | null }, at: Date): Promise<void> {
@@ -96,7 +101,7 @@ export class PgPaymentRepository implements PaymentRepository {
     );
   }
 
-  async markDeclined(id: number, details: { code: string; message: string; brand: string; last4: string }, at: Date): Promise<void> {
+  async markDeclined(id: number, details: { code: string; message: string; brand: string | null; last4: string | null }, at: Date): Promise<void> {
     await this.db.query(
       `UPDATE payments
           SET status = 'requires_payment', failure_code = $2, failure_message = $3,

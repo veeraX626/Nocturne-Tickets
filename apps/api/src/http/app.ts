@@ -8,7 +8,8 @@ import helmet from "helmet";
 
 import type { Container } from "../container.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
-import { authenticate, authorize } from "./middleware/authenticate.js";
+import { authenticate, authorize, identify } from "./middleware/authenticate.js";
+import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { bookingRoutes, eventBookingRoutes } from "./routes/bookings.js";
 import { eventRoutes } from "./routes/events.js";
@@ -40,7 +41,7 @@ export function createApp(container: Container): Express {
   app.use(
     cors({
       origin: config.corsOrigins,
-      methods: ["GET", "POST", "PUT", "DELETE"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
       allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
       exposedHeaders: ["Location", "Retry-After", "Idempotent-Replayed"],
       maxAge: 600,
@@ -52,17 +53,30 @@ export function createApp(container: Container): Express {
     express.raw({ type: "*/*", limit: "1mb" }),
     webhookHandler(container.payments),
   );
+  app.post("/api/webhooks/razorpay", express.raw({ type: "*/*", limit: "1mb" }), webhookHandler(container.payments, "razorpay"));
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api", healthRoutes(container.pool));
+  app.use("/", healthRoutes(container.pool)); // GET /healthz for Render's health check
   app.use("/api/auth", authRoutes(container.auth));
 
-  // Everything below needs a signed-in caller.
   const signedIn = authenticate(container.auth);
-  app.use("/api/events", signedIn, eventRoutes(container.catalogue, eventBookingRoutes(container.bookings, container.clock, container.uow.repos.idempotency)));
-  app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.clock));
+  // The programme is public: anyone may browse and search; booking and editing need a token.
+  app.use(
+    "/api/events",
+    identify(container.auth),
+    eventRoutes(
+      container.catalogue,
+      signedIn,
+      eventBookingRoutes(container.bookings, container.clock, container.uow.repos.idempotency, signedIn),
+    ),
+  );
+
+  // Everything below needs a signed-in caller.
+  app.use("/api/bookings", signedIn, bookingRoutes(container.bookings, container.tickets, container.clock));
   app.use("/api/notifications", signedIn, notificationRoutes(container.notifications));
   app.use("/api/emails", signedIn, authorize("admin"), emailRoutes(container.uow.repos.emails, container.clock));
+  app.use("/api/admin", signedIn, authorize("admin"), adminRoutes(container.tickets));
   app.use("/api/payments", signedIn, paymentRoutes(container.payments, container.clock, container.uow.repos.idempotency));
 
   app.use(notFoundHandler);

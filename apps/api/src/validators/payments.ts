@@ -26,3 +26,23 @@ export const confirmSchema = z
         ? { card: { number: body.card.number, expMonth: body.card.exp_month, expYear: body.card.exp_year, cvc: body.card.cvc, holder: body.card.holder } }
         : { otp: body.otp },
   );
+
+/** POST /api/payments/orders: which held booking to pay for. The amount is never taken from the browser. */
+export const orderSchema = z.object({
+  booking_id: z.number({ error: "booking_id is required" }).int().positive("booking_id must be a booking id"),
+});
+
+const razorpayId = (field: string, prefix: string) =>
+  z
+    .string({ error: `${field} is required` })
+    .trim()
+    .regex(new RegExp(`^${prefix}_[A-Za-z0-9]{6,40}$`), `${field} is not a Razorpay ${prefix === "order" ? "order" : "payment"} id`);
+
+/** POST /api/payments/verify: what Razorpay Checkout hands the browser on success. */
+export const verifySchema = z
+  .object({
+    razorpay_order_id: razorpayId("razorpay_order_id", "order"),
+    razorpay_payment_id: razorpayId("razorpay_payment_id", "pay"),
+    razorpay_signature: z.string({ error: "razorpay_signature is required" }).trim().regex(/^[0-9a-fA-F]{64}$/, "razorpay_signature must be 64 hex characters"),
+  })
+  .transform((body) => ({ orderId: body.razorpay_order_id, paymentId: body.razorpay_payment_id, signature: body.razorpay_signature }));

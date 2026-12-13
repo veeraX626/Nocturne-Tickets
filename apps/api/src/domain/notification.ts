@@ -5,6 +5,7 @@ export const NOTIFICATION_KINDS = [
   "booking_cancelled",
   "refund_issued",
   "event_withdrawn",
+  "payment_failed",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

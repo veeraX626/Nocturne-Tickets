@@ -17,6 +17,29 @@ export function authenticate(auth: AuthService): RequestHandler {
   };
 }
 
+/**
+ * For public routes: a valid bearer token puts the account on
+ * res.locals.user; no token, or one that no longer works, browses as a guest.
+ */
+export function identify(auth: AuthService): RequestHandler {
+  return async (request, response, next) => {
+    const [scheme, token] = (request.get("authorization") ?? "").split(" ");
+    if (token && scheme?.toLowerCase() === "bearer") {
+      try {
+        response.locals.user = await auth.authenticate(token.trim());
+      } catch {
+        // Treated as signed out: the catalogue is public.
+      }
+    }
+    next();
+  };
+}
+
+/** The signed-in account, or undefined for a guest on a public route. */
+export function maybeUser(response: Response): User | undefined {
+  return response.locals.user as User | undefined;
+}
+
 /** Allow only the given role through. Must come after authenticate(). */
 export function authorize(role: "admin"): RequestHandler {
   return (_request, response, next) => {

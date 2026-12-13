@@ -27,6 +27,9 @@ import { PaymentService } from "./services/payment-service.js";
 import type { PaymentGateway } from "./payments/gateway.js";
 import { SandboxGateway } from "./payments/sandbox-gateway.js";
 import { StripeGateway } from "./payments/stripe-gateway.js";
+import { RazorpayGateway } from "./payments/razorpay-gateway.js";
+import { QrSigner } from "./security/qr-signer.js";
+import { TicketService } from "./services/ticket-service.js";
 
 export interface Container {
   config: Config;
@@ -42,6 +45,7 @@ export interface Container {
   sweeper: HoldSweeper;
   notifier: Notifier;
   notifications: NotificationService;
+  tickets: TicketService;
   emailDispatcher: EmailDispatcher;
   close(): Promise<void>;
 }
@@ -62,6 +66,7 @@ function chooseSender(config: Config): EmailSender {
 /** PAYMENT_GATEWAY picks the adapter; config validation guarantees Stripe's keys are present. */
 function chooseGateway(config: Config): PaymentGateway {
   const { gateway, stripeSecretKey, stripeWebhookSecret, publicWebUrl } = config.payments;
+  if (gateway === "razorpay") return new RazorpayGateway(config.payments.razorpay);
   if (gateway === "stripe") {
     return new StripeGateway({ webhookSecret: stripeWebhookSecret!, publicWebUrl }, new Stripe(stripeSecretKey!));
   }
@@ -79,8 +84,9 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
   const auth = new AuthService(uow, hasher, tokens, throttle, notifier, clock);
   const catalogue = new CatalogueService(uow, clock);
   const gateway = overrides.gateway ?? chooseGateway(config);
-  const payments = new PaymentService(uow, gateway, clock, config.payments.currency, notifier);
-  const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes, notifier);
+  const tickets = new TicketService(uow, new QrSigner(config.qrSecret), clock);
+  const payments = new PaymentService(uow, gateway, clock, config.payments.currency, notifier, tickets);
+  const bookings = new BookingService(uow, clock, payments, config.payments.holdMinutes, notifier, tickets);
   const sweeper = new HoldSweeper(uow, payments, clock);
   const emailDispatcher = new EmailDispatcher(uow, overrides.emailSender ?? chooseSender(config), clock, {
     maxAttempts: config.email.maxAttempts,
@@ -103,6 +109,7 @@ export function buildContainer(config: Config, overrides: Overrides = {}): Conta
     sweeper,
     notifier,
     notifications: new NotificationService(uow, clock),
+    tickets,
     emailDispatcher,
     close: async () => {
       sweeper.stop();

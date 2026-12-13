@@ -6,6 +6,7 @@ import { effectiveStatus, isCancellable, type BookingWithEvent, type GuestBookin
 import type { Event } from "../domain/event.js";
 import type { Notification, OutboxEmail } from "../domain/notification.js";
 import type { Payment } from "../domain/payment.js";
+import type { Ticket } from "../domain/ticket.js";
 import { toRupees } from "../domain/money.js";
 import { isAdmin, type User } from "../domain/user.js";
 import type { SignedIn } from "../services/auth-service.js";
@@ -75,6 +76,17 @@ export const presentBooking = (booking: BookingWithEvent, now: Date) => ({
     withdrawn: booking.event.withdrawnAt !== null,
   },
   payment: booking.payment ? presentPayment(booking.payment) : null,
+});
+
+/** One seat's pass. The qr_token is what the QR image encodes; only the booker receives it. */
+export const presentTicket = (ticket: Ticket, seats: number) => ({
+  id: ticket.id,
+  seat_number: ticket.seatNumber,
+  seats,
+  ticket_code: ticket.ticketCode,
+  qr_token: ticket.qrToken,
+  status: ticket.status,
+  checked_in_at: ticket.checkedInAt?.toISOString() ?? null,
 });
 
 export const presentGuestBooking = (booking: GuestBooking, now: Date) => ({

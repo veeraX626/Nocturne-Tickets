@@ -36,17 +36,25 @@ export class Notifier {
     return this.aboutBooking(repos, "event_withdrawn", bookingId, at);
   }
 
+  /** One failed attempt at the gateway; keyed by the gateway's payment id, so a redelivered webhook notifies once. */
+  paymentFailed(repos: Repositories, bookingId: number, attemptRef: string, at: Date): Promise<void> {
+    return this.aboutBooking(repos, "payment_failed", bookingId, at, attemptRef);
+  }
+
   /** A refund went through; keyed by payment, since a payment is refunded once. */
   refundIssued(repos: Repositories, bookingId: number, at: Date): Promise<void> {
     return this.aboutBooking(repos, "refund_issued", bookingId, at);
   }
 
-  private async aboutBooking(repos: Repositories, kind: BookingKind, bookingId: number, at: Date): Promise<void> {
+  private async aboutBooking(repos: Repositories, kind: BookingKind, bookingId: number, at: Date, attemptRef?: string): Promise<void> {
     const booking = await repos.bookings.findWithEvent(bookingId);
     const user = booking && (await repos.users.findById(booking.userId));
     if (!booking || !user) return;
     const message = compose(kind, factsOf(booking, user), this.settings);
-    const subject = kind === "refund_issued" ? `payment:${booking.payment?.id ?? booking.id}` : `booking:${booking.id}`;
+    const subject =
+      kind === "refund_issued" ? `payment:${booking.payment?.id ?? booking.id}`
+      : kind === "payment_failed" ? `attempt:${attemptRef ?? booking.id}`
+      : `booking:${booking.id}`;
     await this.record(repos, user, kind, message, { dedupeKey: `${kind}:${subject}`, bookingId: booking.id, link: "/tickets", at });
   }
 

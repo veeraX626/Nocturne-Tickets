@@ -7,6 +7,7 @@ import { PgEventRepository } from "./event-repository.js";
 import { PgIdempotencyRepository } from "./idempotency-repository.js";
 import { PgEmailOutboxRepository, PgNotificationRepository } from "./notification-repository.js";
 import { PgPaymentRepository } from "./payment-repository.js";
+import { PgTicketRepository } from "./ticket-repository.js";
 import { PgLoginFailureRepository } from "./login-failure-repository.js";
 import { PgUserRepository } from "./user-repository.js";
 
@@ -20,6 +21,7 @@ function bind(db: Queryable): Repositories {
     idempotency: new PgIdempotencyRepository(db),
     notifications: new PgNotificationRepository(db),
     emails: new PgEmailOutboxRepository(db),
+    tickets: new PgTicketRepository(db),
   };
 }
 

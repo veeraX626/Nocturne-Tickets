@@ -298,6 +298,25 @@ const MESSAGES: { [K in NotificationKind]: (facts: FactsFor<K>, settings: Templa
     });
   },
 
+  payment_failed: (f, settings) =>
+    build(settings, {
+      inApp: {
+        title: `Payment for ${f.eventName} didn't go through`,
+        body: `Nothing was charged. Your ${plural(f.tickets, "seat is", "seats are")} still held for a few minutes, so you can try again.`,
+      },
+      subject: `Your payment for ${f.eventName} didn't go through`,
+      guestName: f.guestName,
+      heading: "Your payment didn't go through",
+      lines: [
+        `The payment for ${plural(f.tickets, "seat", "seats")} at ${f.eventName} was declined or not completed, and nothing was charged.`,
+        "Your seats are still held for a few minutes. Open My tickets to try again with another method.",
+      ],
+      details: bookingDetails(f, settings),
+      reference: f.reference,
+      action: { label: "Try again", path: "/tickets" },
+      footnote: "If the hold runs out first, the seats go back on sale and you can book again.",
+    }),
+
   event_withdrawn: (f, settings) => {
     const money = f.refundPending ? `${formatRupees(f.totalPaise)} will be refunded to ${cardLabel(f.card)}.` : "Nothing was charged.";
     return build(settings, {

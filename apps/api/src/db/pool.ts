@@ -11,9 +11,21 @@ pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
 /** Anything that can run a query: the pool itself or a client inside a transaction. */
 export type Queryable = Pick<pg.Pool, "query"> | pg.PoolClient;
 
+/**
+ * Hosted PostgreSQL (Render and most clouds) only accepts TLS. Their
+ * certificates are not in Node's store, so the connection is encrypted
+ * without verifying the chain. Local and Docker databases stay plain.
+ */
+export function sslFor(connectionString: string): false | { rejectUnauthorized: false } {
+  return /render\.com|sslmode=require/i.test(connectionString) ? { rejectUnauthorized: false } : false;
+}
+
 export function createPool(connectionString: string): pg.Pool {
+  const ssl = sslFor(connectionString);
   const pool = new pg.Pool({
-    connectionString,
+    // node-postgres would let sslmode in the URL override the ssl option, so it is taken out.
+    connectionString: ssl ? connectionString.replace(/([?&])sslmode=[^&]*&?/i, "$1").replace(/[?&]$/, "") : connectionString,
+    ssl,
     max: 20,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,

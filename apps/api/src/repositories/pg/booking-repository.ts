@@ -142,35 +142,35 @@ export class PgBookingRepository implements BookingRepository {
   }
 
   async markCancelled(id: number, at: Date): Promise<void> {
-    await this.db.query("UPDATE bookings SET status = 'cancelled', cancelled_at = $2 WHERE id = $1", [id, at]);
+    await this.db.query("UPDATE bookings SET status = 'cancelled', cancelled_at = $2, updated_at = $2 WHERE id = $1", [id, at]);
   }
 
   async markConfirmed(id: number, at: Date): Promise<void> {
     await this.db.query(`UPDATE bookings
-          SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL, expired_at = NULL
+          SET status = 'confirmed', confirmed_at = $2, hold_expires_at = NULL, expired_at = NULL, updated_at = $2
         WHERE id = $1`, [id, at]);
   }
 
   async markExpired(id: number, at: Date): Promise<void> {
-    await this.db.query("UPDATE bookings SET status = 'expired', expired_at = $2 WHERE id = $1", [id, at]);
+    await this.db.query("UPDATE bookings SET status = 'expired', expired_at = $2, updated_at = $2 WHERE id = $1", [id, at]);
   }
 
-  async lockLapsedHolds(now: Date, limit: number): Promise<BookingWithEvent[]> {
+  async lockLapsedHolds(now: Date, limit: number, eventId?: number): Promise<BookingWithEvent[]> {
     // SKIP LOCKED: a hold someone is paying for right now is left for the next sweep.
     const { rows } = await this.db.query<JoinedRow>(
       `${WITH_EVENT}
-        WHERE b.status = 'pending' AND b.hold_expires_at <= $1
+        WHERE b.status = 'pending' AND b.hold_expires_at <= $1 AND ($3::int IS NULL OR b.event_id = $3)
         ORDER BY b.hold_expires_at
         LIMIT $2
         FOR UPDATE OF b SKIP LOCKED`,
-      [now, limit],
+      [now, limit, eventId ?? null],
     );
     return rows.map(toJoined);
   }
 
   async cancelLiveForEvent(eventId: number, at: Date): Promise<Booking[]> {
     const { rows } = await this.db.query<BookingRow>(
-      `UPDATE bookings SET status = 'cancelled', cancelled_at = $2
+      `UPDATE bookings SET status = 'cancelled', cancelled_at = $2, updated_at = $2
         WHERE event_id = $1 AND status IN ('pending', 'confirmed')
         RETURNING *`,
       [eventId, at],

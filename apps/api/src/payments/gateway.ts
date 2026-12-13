@@ -48,7 +48,9 @@ export interface RefundRequest {
 export type CheckoutState =
   | { state: "open" }
   | { state: "paid"; gatewayPaymentRef: string; brand: string | null; last4: string | null }
-  | { state: "expired" };
+  | { state: "expired" }
+  /** The guest's attempt failed (declined, abandoned at the bank); they may try again while the hold lasts. */
+  | { state: "failed"; gatewayPaymentRef: string; code: string; message: string };
 
 /** A verified notification from the gateway, reduced to what the engine acts on. */
 export interface GatewayEvent {
@@ -72,4 +74,13 @@ export interface PaymentGateway {
   /** Hosted checkouts (Stripe): ask for the latest state, and verify webhooks. */
   retrieve?(gatewayRef: string): Promise<CheckoutState>;
   parseWebhook?(rawBody: Buffer, signature: string | undefined): GatewayEvent;
+
+  /** Order-based checkouts (Razorpay): the order is created at the pay step, not with the hold. */
+  readonly opensOnDemand?: boolean;
+  /** False when the gateway's keys are missing: payments answer 503 rather than pretend. */
+  readonly configured?: boolean;
+  /** The public key the browser opens checkout with. */
+  readonly publicKey?: string | undefined;
+  /** Check the signature the browser brings back from checkout. */
+  verifyCheckout?(gatewayRef: string, gatewayPaymentRef: string, signature: string): boolean;
 }

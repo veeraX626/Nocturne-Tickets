@@ -8,13 +8,16 @@
  * (say, two containers starting together) from migrating at the same time.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type pg from "pg";
 
-export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations", import.meta.url));
+// The build copies migrations/ into dist/migrations, so compiled code finds
+// them beside itself; from source they are read from the package folder.
+const BUNDLED = fileURLToPath(new URL("../migrations", import.meta.url));
+export const MIGRATIONS_DIR = existsSync(BUNDLED) ? BUNDLED : fileURLToPath(new URL("../../migrations", import.meta.url));
 const LOCK_KEY = 727_001; // any constant shared by every Nocturne process
 
 interface MigrationFile {
