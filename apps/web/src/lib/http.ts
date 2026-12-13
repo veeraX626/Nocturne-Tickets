@@ -63,7 +63,16 @@ async function toProblem(response: Response): Promise<ProblemError> {
 
 export type Http = ReturnType<typeof createHttp>;
 
-export function createHttp(source: TokenSource, base = "/api") {
+/**
+ * Where the API lives. Locally Vite proxies /api; a separately hosted web app
+ * (Render static site) sets VITE_API_URL=https://<api>.onrender.com/api at build time.
+ */
+export function apiBase(configured: string | undefined = import.meta.env.VITE_API_URL): string {
+  const value = configured?.trim();
+  return value ? value.replace(/\/+$/, "") : "/api";
+}
+
+export function createHttp(source: TokenSource, base = apiBase()) {
   async function send<T>(method: string, path: string, body?: unknown, query?: URLSearchParams, extra: Record<string, string> = {}) {
     const token = source.token();
     const headers: Record<string, string> = { Accept: "application/json", ...extra };
@@ -95,6 +104,7 @@ export function createHttp(source: TokenSource, base = "/api") {
     get: <T>(path: string, query?: URLSearchParams) => send<T>("GET", path, undefined, query),
     post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => send<T>("POST", path, body, undefined, headers),
     put: <T>(path: string, body: unknown) => send<T>("PUT", path, body),
+    patch: <T>(path: string, body?: unknown) => send<T>("PATCH", path, body),
     del: <T = void>(path: string) => send<T>("DELETE", path),
   };
 }

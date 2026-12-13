@@ -39,6 +39,11 @@ function SignedIn({ children, adminOnly = false }: { children: ReactNode; adminO
   return <Shell account={account}>{children}</Shell>;
 }
 
+/** Open to everyone: guests browse in the same frame, with Sign in where the account menu would be. */
+function Browse({ children }: { children: ReactNode }) {
+  return <Shell account={useAccount()}>{children}</Shell>;
+}
+
 function SignedOut({ children }: { children: ReactNode }) {
   return useAccount() ? <Redirect to="/" replace /> : <>{children}</>;
 }
@@ -69,9 +74,9 @@ export function App() {
           </SignedIn>
         </Route>
         <Route path="/">
-          <SignedIn>
+          <Browse>
             <ProgrammePage />
-          </SignedIn>
+          </Browse>
         </Route>
         <Route>
           <Redirect to="/" replace />

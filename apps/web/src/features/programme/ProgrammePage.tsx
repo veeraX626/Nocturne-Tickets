@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 
-import { BookingSheet } from "@/features/booking/BookingSheet";
+import { BookingSheet, RESUME_KEY } from "@/features/booking/BookingSheet";
+import { useAccount } from "@/features/session/store";
 import { availability } from "@/features/booking/rules";
 import { api } from "@/lib/api";
 import type { EventItem } from "@/lib/types";
@@ -28,6 +29,16 @@ export function ProgrammePage() {
   });
 
   const events = programme.data ?? [];
+
+  // Back from signing in to book: reopen the event the guest picked.
+  const account = useAccount();
+  const [resumeId, setResumeId] = useState(() => (account ? sessionStorage.getItem(RESUME_KEY) : null));
+  const open = booking ?? (resumeId ? events.find((e) => String(e.id) === resumeId) : undefined) ?? null;
+  const closeSheet = () => {
+    sessionStorage.removeItem(RESUME_KEY);
+    setResumeId(null);
+    setBooking(null);
+  };
   const now = useNowUntilNext(events.map((e) => new Date(e.starts_at).getTime()));
   // Unfiltered, the next event you can still book leads the page.
   const featured = filtered ? undefined : events.find((e) => availability(e, now).state === "open");
@@ -98,7 +109,7 @@ export function ProgrammePage() {
         </footer>
       </div>
 
-      {booking && <BookingSheet event={booking} onClose={() => setBooking(null)} />}
+      {open && <BookingSheet event={open} onClose={closeSheet} />}
     </>
   );
 }

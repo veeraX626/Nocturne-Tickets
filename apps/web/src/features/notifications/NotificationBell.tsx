@@ -4,6 +4,7 @@ import {
   BellRingingIcon,
   CalendarXIcon,
   ChecksIcon,
+  CreditCardIcon,
   HandWavingIcon,
   TicketIcon,
   TimerIcon,
@@ -29,6 +30,7 @@ const LOOK: Record<NotificationKind, { icon: Icon; tone: string }> = {
   booking_cancelled: { icon: XCircleIcon, tone: "bg-cream/10 text-haze" },
   refund_issued: { icon: ArrowUUpLeftIcon, tone: "bg-footlight/15 text-footlight" },
   event_withdrawn: { icon: CalendarXIcon, tone: "bg-bad/15 text-bad" },
+  payment_failed: { icon: CreditCardIcon, tone: "bg-bad/15 text-bad" },
 };
 
 function Entry({ note, onOpen }: { note: NotificationItem; onOpen(note: NotificationItem): void }) {

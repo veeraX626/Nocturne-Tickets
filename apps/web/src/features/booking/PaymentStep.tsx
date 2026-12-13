@@ -1,12 +1,13 @@
-import { LockSimpleIcon, ShieldCheckIcon, TimerIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, LockSimpleIcon, ShieldCheckIcon, TimerIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { api } from "@/lib/api";
 import { formatExpiry, formatCardNumber, parseExpiry, TEST_CARD } from "@/lib/cards";
 import { countdown, useTicker } from "@/lib/countdown";
 import { ProblemError } from "@/lib/http";
+import { CheckoutClosed, payWithRazorpay } from "@/lib/razorpay";
 import { formatRupees } from "@/lib/money";
 import type { Booking } from "@/lib/types";
 import { buttonBase, buttonStyles } from "@/ui/buttonStyles";
@@ -56,6 +57,67 @@ export function HoldLapsed({ onAgain }: { onAgain?: () => void }) {
           Book again
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Razorpay: the API opens an order for the held seats (amount from the
+ * database), Checkout takes the payment, and the API checks Razorpay's
+ * signature before confirming. A closed window or failed attempt keeps the
+ * hold, so the guest can try again until the clock runs out.
+ */
+function RazorpayPay({ booking, hold, onResult, onLapse }: { booking: Booking; hold: ReactNode; onResult(b: Booking): void; onLapse(): void }) {
+  const amount = formatRupees(booking.payment!.amount);
+  const pay = useMutation({
+    mutationFn: async () => {
+      const order = await api.createOrder(booking.id);
+      const proof = await payWithRazorpay(order);
+      return api.verifyPayment(proof);
+    },
+    onSuccess: onResult,
+    onError: (error) => {
+      if (error instanceof ProblemError && error.slug === "hold-expired") onLapse();
+    },
+  });
+  const dismissed = pay.error instanceof CheckoutClosed && pay.error.reason === "dismissed";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h3 className="display text-3xl">Pay {amount}</h3>
+      {hold}
+      <ol aria-label="Checkout steps" className="grid grid-cols-3 gap-2 text-center text-xs font-medium">
+        {["Seats held", "Pay securely", "QR passes"].map((step, i) => (
+          <li
+            key={step}
+            aria-current={i === 1 ? "step" : undefined}
+            className={clsx("rounded-full px-2 py-1.5 ring-1", i === 0 ? "bg-footlight/15 text-footlight ring-footlight/40" : i === 1 ? "bg-cream text-velvet ring-cream" : "text-haze ring-seam")}
+          >
+            {i + 1}. {step}
+          </li>
+        ))}
+      </ol>
+      <p className="text-haze">Razorpay opens over this page: pay by UPI, card, netbanking or wallet. Your passes appear the moment the payment is verified.</p>
+      {pay.isError && (
+        <p
+          role="alert"
+          className={clsx(
+            "flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-medium",
+            dismissed ? "border-footlight/40 bg-footlight/10 text-cream" : "border-bad/40 bg-bad/10 text-bad",
+          )}
+        >
+          <WarningCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {pay.error.message}
+        </p>
+      )}
+      <Button busy={pay.isPending} onClick={() => pay.mutate()} className="min-h-14 w-full text-lg">
+        {pay.isError ? <ArrowClockwiseIcon className="size-5" aria-hidden /> : <LockSimpleIcon className="size-5" aria-hidden />}
+        {pay.isError ? `Try again: pay ${amount}` : `Pay ${amount} with Razorpay`}
+      </Button>
+      <p className="flex items-start gap-2 text-sm text-haze">
+        <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-footlight" aria-hidden />
+        <span>The amount is set by Nocturne's server and every payment is verified with Razorpay's signature before your booking is confirmed.</span>
+      </p>
     </div>
   );
 }
@@ -123,6 +185,10 @@ export function PaymentStep({ booking, onPaid }: { booking: Booking; onPaid(book
       {failure.message}
     </p>
   );
+
+  if (payment.gateway === "razorpay") {
+    return <RazorpayPay booking={current} hold={hold} onResult={settle} onLapse={lapse} />;
+  }
 
   if (payment.gateway === "stripe" && payment.checkout_url) {
     return (

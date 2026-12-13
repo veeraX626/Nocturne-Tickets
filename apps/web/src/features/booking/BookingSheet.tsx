@@ -2,7 +2,9 @@ import { CalendarBlankIcon, MapPinIcon, XIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+
+import { useAccount } from "@/features/session/store";
 
 import { api, idempotencyKey } from "@/lib/api";
 import { cardLabel } from "@/lib/cards";
@@ -10,7 +12,6 @@ import { LINES } from "@/lib/categories";
 import { formatWhen } from "@/lib/dates";
 import { formatRupees, totalFor } from "@/lib/money";
 import type { Booking, EventItem } from "@/lib/types";
-import { Barcode } from "@/ui/Barcode";
 import { Button } from "@/ui/Button";
 import { buttonBase, buttonStyles } from "@/ui/buttonStyles";
 import { CategoryChip } from "@/ui/CategoryChip";
@@ -44,7 +45,9 @@ function IssuedTicket({ event, booking }: { event: EventItem; booking: Booking }
       <div className="px-6 pt-5 pb-6 text-center">
         <p className="text-xs text-velvet/70">Reference</p>
         <p className="tabular mt-1 text-3xl font-semibold tracking-[0.12em]">{booking.reference}</p>
-        <Barcode value={booking.reference} className="mt-4 text-velvet" />
+        <p className="mx-auto mt-3 max-w-[28ch] text-sm text-velvet/75">
+          {plural(booking.tickets)}, each with its own QR pass, {booking.tickets === 1 ? "is" : "are"} waiting in My tickets.
+        </p>
       </div>
     </div>
   );
@@ -54,7 +57,12 @@ function IssuedTicket({ event, booking }: { event: EventItem; booking: Booking }
  * Booking happens in a sheet beside the programme, so the list stays in view.
  * The total is shown before confirming: no fees appear later.
  */
+/** Remembered across sign-in, so the guest comes back to the event they chose. */
+export const RESUME_KEY = "nocturne.resume-event";
+
 export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): void }) {
+  const account = useAccount();
+  const [, navigate] = useLocation();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const queryClient = useQueryClient();
@@ -131,13 +139,13 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
         ) : book.isSuccess ? (
           <div className="flex flex-1 flex-col px-6 pt-2 pb-8">
             <h3 className="display text-3xl">{plural((paid ?? book.data).tickets)} booked</h3>
-            <p className="mt-2 text-haze">Show this reference at the door. It's also in My tickets.</p>
+            <p className="mt-2 text-haze">Your QR passes are ready in My tickets: one per seat, scanned at the door.</p>
             <div className="mt-6 [perspective:800px]">
               <IssuedTicket event={event} booking={paid ?? book.data} />
             </div>
             <div className="mt-auto flex flex-col gap-3 pt-8">
               <Link href="/tickets" className={clsx(buttonBase, buttonStyles.primary)}>
-                See my tickets
+                Show my QR passes
               </Link>
               <Button variant="quiet" onClick={() => dialog.current?.close()}>
                 Done
@@ -149,6 +157,12 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
             className="flex flex-1 flex-col px-6 pt-2 pb-8"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!account) {
+                // Browsing is open; holding seats needs an account.
+                sessionStorage.setItem(RESUME_KEY, String(event.id));
+                navigate("/sign-in");
+                return;
+              }
               book.mutate();
             }}
           >
@@ -190,10 +204,16 @@ export function BookingSheet({ event, onClose }: { event: EventItem; onClose(): 
 
             <div className="mt-auto pt-8">
               <Button type="submit" busy={book.isPending} className="min-h-14 w-full text-lg">
-                {total === 0 ? `Book ${plural(tickets)} for free` : `Book ${plural(tickets)} for ${formatRupees(total)}`}
+                {!account
+                  ? `Sign in to book ${plural(tickets)}`
+                  : total === 0
+                    ? `Book ${plural(tickets)} for free`
+                    : `Book ${plural(tickets)} for ${formatRupees(total)}`}
               </Button>
               <p className="mt-3 text-center text-sm text-haze">
-                {total === 0
+                {!account
+                  ? "Browsing is open to everyone. Sign in or join free to hold seats; we'll bring you back here."
+                  : total === 0
                   ? "You can cancel until the event starts."
                   : "Your seats are held while you pay. Cancel before the event for a full refund."}
               </p>

@@ -53,7 +53,7 @@ export type PaymentStatus = "requires_payment" | "requires_action" | "succeeded"
 export interface Payment {
   id: number;
   status: PaymentStatus;
-  gateway: "sandbox" | "stripe";
+  gateway: "sandbox" | "stripe" | "razorpay";
   gateway_ref: string | null;
   amount: number;
   currency: string;
@@ -97,6 +97,61 @@ export interface Booking {
     withdrawn: boolean;
   };
   payment: Payment | null;
+  /** One pass per seat, once confirmed (on your own bookings only). */
+  issued_tickets?: SeatPass[];
+}
+
+export type TicketStatus = "valid" | "checked_in" | "cancelled";
+
+/** One seat's pass: its code and the signed token the QR image encodes. */
+export interface SeatPass {
+  id: number;
+  seat_number: number;
+  seats: number;
+  ticket_code: string;
+  qr_token: string;
+  status: TicketStatus;
+  checked_in_at: string | null;
+}
+
+/** What the API hands the browser to open Razorpay Checkout. The amount comes from the server. */
+export interface CheckoutOrder {
+  key_id: string;
+  order_id: string;
+  amount: number;
+  amount_paise: number;
+  currency: string;
+  name: string;
+  description: string;
+  prefill: { name: string; email: string };
+  booking: Booking;
+}
+
+/** What Razorpay Checkout returns on success; the API verifies the signature. */
+export interface CheckoutProof {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface DoorCount {
+  checked_in: number;
+  admissible: number;
+}
+
+/** A ticket admitted at the door. */
+export interface DoorAdmission {
+  ticket: {
+    ticket_code: string;
+    status: TicketStatus;
+    seat_number: number;
+    seats: number;
+    reference: string;
+    guest_name: string;
+    event: { id: number; code: string; name: string };
+    checked_in_at: string | null;
+  };
+  count: DoorCount;
 }
 
 /** Who made a booking, as the box office sees it. */
@@ -117,7 +172,7 @@ export interface BookingPage {
   offset: number;
 }
 
-export type NotificationKind = "welcome" | "booking_confirmed" | "hold_expired" | "booking_cancelled" | "refund_issued" | "event_withdrawn";
+export type NotificationKind = "welcome" | "booking_confirmed" | "hold_expired" | "booking_cancelled" | "refund_issued" | "event_withdrawn" | "payment_failed";
 
 /** Something that happened to one of your bookings (or your account). */
 export interface NotificationItem {

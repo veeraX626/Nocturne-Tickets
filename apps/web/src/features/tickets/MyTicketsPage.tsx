@@ -11,7 +11,6 @@ import { cardLabel } from "@/lib/cards";
 import { formatDay, formatTime, formatWhen } from "@/lib/dates";
 import { formatRupees } from "@/lib/money";
 import type { Booking } from "@/lib/types";
-import { Barcode } from "@/ui/Barcode";
 import { Button } from "@/ui/Button";
 import { buttonBase, buttonStyles } from "@/ui/buttonStyles";
 import { CategoryChip } from "@/ui/CategoryChip";
@@ -22,6 +21,8 @@ import { useSession } from "@/features/session/store";
 import { ErrorPanel, LoadingRows } from "@/ui/States";
 import { tabId } from "@/ui/tabId";
 import { Tabs } from "@/ui/Tabs";
+
+import { SeatPasses } from "./SeatPasses";
 
 const tickets = (n: number) => `${n} ${n === 1 ? "ticket" : "tickets"}`;
 
@@ -158,7 +159,13 @@ function Pass({ booking }: { booking: Booking }) {
         <div>
           <p className="text-xs text-velvet/65">Reference</p>
           <p className="tabular text-2xl font-semibold tracking-[0.1em]">{booking.reference}</p>
-          <Barcode value={booking.reference} className={clsx("mt-3 h-10", (cancelled || booking.status === "pending") && "opacity-30")} />
+          <p className="mt-2 text-sm text-velvet/70">
+            {booking.status === "confirmed"
+              ? `${tickets(booking.issued_tickets?.length ?? booking.tickets)} with QR passes below`
+              : booking.status === "pending"
+                ? "Passes are issued once payment is verified"
+                : "No passes: nothing to show at the door"}
+          </p>
         </div>
       </div>
 
@@ -341,6 +348,18 @@ export function MyTicketsPage() {
                 {shown.map((booking) => (
                   <li key={booking.id}>
                     <Pass booking={booking} />
+                    {(booking.issued_tickets?.length ?? 0) > 0 && (
+                      <details open={booking.status === "confirmed" && booking.cancellable} className="group mt-3 rounded-3xl bg-stalls/60 px-5 py-4 ring-1 ring-seam">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold">
+                          <span>
+                            QR passes for {booking.reference}{" "}
+                            <span className="font-normal text-haze">({tickets(booking.issued_tickets!.length)})</span>
+                          </span>
+                          <span aria-hidden className="text-haze transition-transform group-open:rotate-180">⌄</span>
+                        </summary>
+                        <SeatPasses booking={booking} />
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

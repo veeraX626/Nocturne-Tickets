@@ -289,3 +289,30 @@ a.press:active {
     transition: none;
   }
 }
+
+/* Print pass: only the chosen pass is printed, at full contrast. */
+.print-only {
+  display: none;
+}
+@media print {
+  body.print-mode * {
+    visibility: hidden;
+  }
+  body.print-mode .printing-pass,
+  body.print-mode .printing-pass * {
+    visibility: visible;
+  }
+  body.print-mode .printing-pass {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 90mm;
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+  body.print-mode .printing-pass .print-only {
+    display: block;
+  }
+  body.print-mode .printing-pass .no-print {
+    display: none;
+  }
+}

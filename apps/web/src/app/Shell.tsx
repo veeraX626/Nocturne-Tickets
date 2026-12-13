@@ -1,4 +1,4 @@
-import { CalendarDotsIcon, SignOutIcon, StorefrontIcon, TicketIcon, type Icon } from "@phosphor-icons/react";
+import { CalendarDotsIcon, SignInIcon, SignOutIcon, StorefrontIcon, TicketIcon, type Icon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import type { ReactNode } from "react";
@@ -15,11 +15,10 @@ interface Stop {
   icon: Icon;
 }
 
-function stopsFor(account: Account): Stop[] {
-  const stops: Stop[] = [
-    { href: "/", label: "What's on", icon: CalendarDotsIcon },
-    { href: "/tickets", label: "My tickets", icon: TicketIcon },
-  ];
+function stopsFor(account: Account | null): Stop[] {
+  const stops: Stop[] = [{ href: "/", label: "What's on", icon: CalendarDotsIcon }];
+  if (!account) return stops;
+  stops.push({ href: "/tickets", label: "My tickets", icon: TicketIcon });
   if (account.is_admin) stops.push({ href: "/box-office", label: "Box office", icon: StorefrontIcon });
   return stops;
 }
@@ -37,7 +36,7 @@ function initials(name: string) {
  * The app frame: a glass bar across the top that the featured photograph runs
  * under, the pages as one segmented control, and a tab bar on phones.
  */
-export function Shell({ account, children }: { account: Account; children: ReactNode }) {
+export function Shell({ account, children }: { account: Account | null; children: ReactNode }) {
   const [location] = useLocation();
   const signOut = useSession((s) => s.signOut);
   const queryClient = useQueryClient();
@@ -90,6 +89,17 @@ export function Shell({ account, children }: { account: Account; children: React
             </ul>
           </nav>
 
+          {!account ? (
+            <div className="flex items-center gap-2 md:ml-auto">
+              <Link href="/sign-in" className="press flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-cream/90 ring-1 ring-cream/15 hover:ring-cream/50">
+                <SignInIcon className="size-5" aria-hidden />
+                Sign in
+              </Link>
+              <Link href="/join" className="press hidden min-h-11 items-center rounded-full bg-footlight px-4 text-sm font-semibold text-on-footlight sm:flex">
+                Join free
+              </Link>
+            </div>
+          ) : (
           <div className="flex items-center gap-3 md:ml-auto">
             <span className="hidden items-center gap-2.5 lg:flex" title={account.email}>
               <span aria-hidden className="grid size-9 place-items-center rounded-full bg-box text-sm font-semibold ring-1 ring-seam">
@@ -110,6 +120,7 @@ export function Shell({ account, children }: { account: Account; children: React
               <span className="sr-only">Sign out</span>
             </button>
           </div>
+          )}
         </div>
       </header>
 

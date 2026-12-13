@@ -5,6 +5,10 @@ import type {
   Booking,
   BookingPage,
   CardDetails,
+  CheckoutOrder,
+  CheckoutProof,
+  DoorAdmission,
+  DoorCount,
   EmailPage,
   EventDraft,
   EventItem,
@@ -54,14 +58,23 @@ export const api = {
     http.post<Booking>(`/payments/${paymentId}/confirm`, { otp }, once(key)),
   /** Ask the API to check with the gateway, e.g. on return from Stripe's page. */
   syncPayment: (paymentId: number) => http.post<Booking>(`/payments/${paymentId}/sync`),
+  /** Razorpay: open (or reopen) the order for a held booking, then hand back Checkout's signed result. */
+  createOrder: (bookingId: number) => http.post<CheckoutOrder>("/payments/orders", { booking_id: bookingId }),
+  verifyPayment: (proof: CheckoutProof) => http.post<Booking>("/payments/verify", proof),
   myBookings: () => http.get<Booking[]>("/bookings/me"),
+  booking: (id: number) => http.get<Booking>(`/bookings/${id}`),
   cancel: (bookingId: number) => http.post<Booking>(`/bookings/${bookingId}/cancel`),
   /** Your notifications, newest first; `before` pages back through older ones. */
   notifications: (before?: number, limit = NOTIFICATION_PAGE) =>
     http.get<NotificationPage>("/notifications", new URLSearchParams({ limit: String(limit), ...(before ? { before: String(before) } : {}) })),
   unreadCount: () => http.get<{ unread: number }>("/notifications/unread-count"),
-  markRead: (id: number) => http.post<NotificationItem>(`/notifications/${id}/read`),
-  markAllRead: () => http.post<{ unread: number }>("/notifications/read-all"),
+  markRead: (id: number) => http.patch<NotificationItem>(`/notifications/${id}/read`),
+  markAllRead: () => http.patch<{ unread: number }>("/notifications/read-all"),
+
+  /** Admins at the door: admit a scanned QR payload or typed ticket code. */
+  checkIn: (code: string) => http.post<DoorAdmission>("/admin/tickets/check-in", { code }),
+  doorCount: (eventId?: number) =>
+    http.get<DoorCount>("/admin/tickets/stats", eventId ? new URLSearchParams({ event_id: String(eventId) }) : undefined),
 
   /** Admins: the email outbox. */
   emails: (query: URLSearchParams) => http.get<EmailPage>("/emails", query),
