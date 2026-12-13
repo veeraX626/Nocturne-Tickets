@@ -114,14 +114,14 @@ export const handlers = [
     return HttpResponse.json({ items, unread: all.filter((n) => !n.read_at).length });
   }),
 
-  http.post("/api/notifications/read-all", ({ request }) => {
+  http.patch("/api/notifications/read-all", ({ request }) => {
     const account = caller(request);
     if (!account) return problem(401, "unauthenticated", "Sign in");
     for (const n of db.notifications[account.id] ?? []) n.read_at ??= new Date().toISOString();
     return HttpResponse.json({ unread: 0 });
   }),
 
-  http.post("/api/notifications/:id/read", ({ request, params }) => {
+  http.patch("/api/notifications/:id/read", ({ request, params }) => {
     const account = caller(request);
     const note = account && (db.notifications[account.id] ?? []).find((n) => n.id === Number(params.id));
     if (!note) return problem(404, "not-found", "No such notification");
@@ -177,8 +177,8 @@ export const handlers = [
     return HttpResponse.json(session(account), { status: 201 });
   }),
 
+  // The programme is public, as on the real API.
   http.get("/api/events", ({ request }) => {
-    if (!caller(request)) return problem(401, "unauthenticated", "Sign in");
     const all = new URL(request.url).searchParams.get("include_past") === "true" && caller(request)?.is_admin;
     return HttpResponse.json(all ? db.events : upcoming());
   }),

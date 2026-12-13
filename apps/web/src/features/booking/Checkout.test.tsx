@@ -141,7 +141,7 @@ describe("payments on My tickets", () => {
     await fillCard(user, sheet, "4242424242424242");
     await user.click(within(sheet).getByRole("button", { name: "Pay ₹1,250" }));
     await within(sheet).findByText(/1 ticket booked/i);
-    await user.click(within(sheet).getByRole("link", { name: "See my tickets" }));
+    await user.click(within(sheet).getByRole("link", { name: "Show my QR passes" }));
 
     const pass = await screen.findByRole("article", { name: /K7QF-2MXD/ });
     expect(pass).toHaveTextContent(/paid with visa •••• 4242/i);

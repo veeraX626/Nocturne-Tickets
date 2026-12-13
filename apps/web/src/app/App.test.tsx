@@ -8,9 +8,34 @@ import { anEvent } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 
 describe("signing in and out", () => {
-  it("sends a signed-out visitor to the sign-in page", async () => {
-    renderApp("/");
+  it("lets a signed-out visitor browse the programme, and asks them to sign in only to book", async () => {
+    resetDb([anEvent({ name: "Monsoon Jazz Sessions" })]);
+    const { user } = renderApp("/");
 
+    expect(await screen.findByText("Monsoon Jazz Sessions")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /my tickets/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /book/i })[0]!);
+    await user.click(await screen.findByRole("button", { name: /sign in to book 1 ticket/i }));
+    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
+  });
+
+  it("brings the visitor back to the event they chose after signing in", async () => {
+    resetDb([anEvent({ name: "Monsoon Jazz Sessions" })]);
+    const { user } = renderApp("/");
+    await user.click((await screen.findAllByRole("button", { name: /book/i }))[0]!);
+    await user.click(await screen.findByRole("button", { name: /sign in to book/i }));
+
+    await user.type(await screen.findByLabelText("Email"), "mira@example.com");
+    await user.type(screen.getByLabelText("Password"), "opening-night");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("button", { name: /book 1 ticket for/i })).toBeInTheDocument();
+  });
+
+  it("keeps My tickets behind sign-in", async () => {
+    renderApp("/tickets");
     expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
   });
 
@@ -90,7 +115,9 @@ describe("signing in and out", () => {
 
     await user.click(await screen.findByRole("button", { name: "Sign out" }));
 
-    expect(await screen.findByRole("heading", { name: /sign in/i })).toBeInTheDocument();
+    // Back to browsing as a guest.
+    expect(await screen.findByRole("link", { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
 
   it("returns to sign-in when the API says the session expired", async () => {
