@@ -29,6 +29,11 @@ describe("deployment configuration", () => {
     expect(loadConfig({ ...base, SMTP_HOST: "smtp.example.com", SMTP_PORT: "465" }).email.smtpUrl).toBe("smtps://smtp.example.com:465");
   });
 
+  it("takes the web app's address from PUBLIC_WEB_URL or APP_BASE_URL", () => {
+    expect(loadConfig({ ...base, APP_BASE_URL: "https://nocturne-web.onrender.com/" }).payments.publicWebUrl).toBe("https://nocturne-web.onrender.com");
+    expect(loadConfig(base).payments.publicWebUrl).toBe("http://localhost:5174");
+  });
+
   it("accepts Razorpay as the gateway without failing boot when keys are blank", () => {
     const config = loadConfig({ ...base, PAYMENT_GATEWAY: "razorpay", RAZORPAY_KEY_ID: "", RAZORPAY_KEY_SECRET: "" });
     expect(config.payments.gateway).toBe("razorpay");

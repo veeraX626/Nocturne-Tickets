@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
 /**
@@ -12,7 +11,11 @@ export function QrCode({ value, label, size = 184, className }: { value: string;
   useEffect(() => {
     let live = true;
     // SVG: sharp at any size, on screen and on paper.
-    QRCode.toString(value, { type: "svg", errorCorrectionLevel: "M", margin: 2, color: { dark: "#14090fff", light: "#ffffffff" } })
+    // Loaded on first use, so the QR library stays out of the main bundle.
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toString(value, { type: "svg", errorCorrectionLevel: "M", margin: 2, color: { dark: "#14090fff", light: "#ffffffff" } }),
+      )
       .then((svg) => live && setSrc(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`))
       .catch(() => live && setSrc(null));
     return () => {

@@ -21,6 +21,7 @@ The look is *house lights down*: the auditorium a minute before curtain. A velve
 - [What you can do](#what-you-can-do)
 - [Run it locally](#run-it-locally)
 - [Run the whole stack in Docker](#run-the-whole-stack-in-docker)
+- [Deploying to Render](#deploying-to-render)
 - [Payments](#payments)
 - [Notifications and email](#notifications-and-email)
 - [How it is built](#how-it-is-built)
@@ -40,10 +41,12 @@ More detail lives in [`docs/`](docs): [API reference](docs/api.md), [architectur
 
 **As a guest**
 
+- Browse without an account: the programme, search and every event's details are public. **Book** asks you to sign in (or join free) and brings you back to the same event afterwards.
 - Create an account or sign in, with a button to show the password you typed. The session survives a reload and ends cleanly when the token expires.
 - See what's on: the next bookable event full width with a countdown to the doors, then photo cards by month, soonest first, each with its date, price and seats left.
 - Narrow it down: pick one or more categories, type a name, venue or code, and fill in "at [venue] between [date] and [date], up to ₹[price]". Filters live in the address bar, so a search can be shared as a link.
-- Book: choose how many tickets with the **−** and **+** buttons and see the total before confirming ("Booking fee: None"). The seats are then **held for ten minutes** while you pay, with the countdown on screen. Pay by card (a test card fills in with one tap), answer your bank's one-time password if it asks, and get a reference such as `K7QF-2MXD`. Free events confirm straight away.
+- Book: choose how many tickets with the **−** and **+** buttons and see the total before confirming ("Booking fee: None"). The seats are then **held for five minutes** while you pay, with the countdown on screen. With Razorpay you pay by UPI, card, netbanking or wallet in Razorpay Checkout; with the sandbox you pay by card (a test card fills in with one tap) and answer your bank's one-time password if it asks. Closing Checkout or a failed attempt keeps the hold so you can try again; when the clock runs out the seats go back on sale. Free events confirm straight away.
+- **QR passes**: every seat gets its own pass ("Seat 1 of 3") with a scannable QR code, a **Valid / Checked in / Cancelled** badge and **Print pass**. The QR holds the ticket code signed with HMAC-SHA256, so a forged or edited code is refused at the door.
 - Stay in the loop: a bell in the top bar counts what is new (a welcome, each confirmation, a hold that ran out, a cancellation, a refund, an event the house called off). Open it to read them and jump to the booking. The same news arrives by email, with the ticket laid out like the one in the app.
 - My tickets: your name and email, the tickets you hold, and every booking with its reference, status and how it was paid, sorted into **All / Upcoming / Past / Cancelled**. A hold you walked away from says **Awaiting payment** with a **Complete payment** button. **Cancel booking** asks for confirmation in place; a paid booking is refunded in full, and the pass says where the money went.
 
@@ -54,6 +57,7 @@ More detail lives in [`docs/`](docs): [API reference](docs/api.md), [architectur
 - Add seats to an event, which re-opens it if it was sold out.
 - See every booking with the guest's name and email: search by reference, name or email, filter by status (awaiting payment, confirmed, cancelled, expired) or event, 25 to a page.
 - Read any payment's ledger through the API: every charge, decline, bank challenge, refund and void, in order.
+- Run the door (**Box office › Door check-in**): scan a pass (USB and Bluetooth scanners type the QR and press Enter) or type the code printed under it. A green **Admit** banner names the guest and seat; a second scan of the same pass, a cancelled ticket or a forged QR gets a red banner that says why. A tally shows checked-in against admissible tickets.
 - Watch the email outbox (**Box office › Emails**): what went out, what is queued for a retry and why, a preview of each email as the guest received it, and **Send again** for one that failed.
 
 ## Run it locally
@@ -103,9 +107,32 @@ docker compose --profile seed run --rm seed     # optional: box office account +
 
 Open http://localhost:8080, and http://localhost:8025 for **Mailpit**, which catches every email the app sends until `SMTP_URL` points at a real provider. Compose starts PostgreSQL 16, waits for it to be healthy, runs the migrations once, starts the API when they succeed, and starts Nginx (the built web app plus a proxy for `/api`) when the API is healthy. A `db-backup` service writes a `pg_dump` into `./backups` every day; `scripts/db/restore.sh` puts one back. See [docs/dockerization.md](docs/dockerization.md).
 
+## Deploying to Render
+
+`render.yaml` is a Blueprint for a free PostgreSQL 16 database, the API (Node 22, `NODE_ENV=production`, health check `/healthz`) and the web app as a static site (every path rewritten to `index.html`).
+
+1. Push this branch to GitHub. In Render choose **New › Blueprint**, pick the repository and branch, and apply. Render creates `nocturne-db`, `nocturne-api` and `nocturne-web`, and generates `JWT_SECRET` and `QR_SECRET`.
+2. Fill in the values the Blueprint asks for (marked `sync: false`):
+
+   | Service | Variable | Value |
+   | --- | --- | --- |
+   | nocturne-api | `CORS_ORIGIN` | `https://nocturne-web.onrender.com` (the static site's URL; comma-separate several) |
+   | nocturne-api | `APP_BASE_URL` | `https://nocturne-web.onrender.com` (links in emails) |
+   | nocturne-api | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | From Razorpay › Account & Settings › API keys (`rzp_test_…` for test mode) |
+   | nocturne-api | `RAZORPAY_WEBHOOK_SECRET` | The secret you type when adding the webhook (step 4) |
+   | nocturne-api | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | The box-office login created on start |
+   | nocturne-api | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` | Optional: confirmations by email. Leave blank to skip email |
+   | nocturne-web | `VITE_API_URL` | `https://nocturne-api.onrender.com/api` |
+
+   Blank values count as unset, so optional fields can stay empty. Without the Razorpay keys the app runs but priced bookings answer `503` (nothing is held or charged); free events still work.
+3. Redeploy `nocturne-web` after setting `VITE_API_URL` (Vite reads it at build time). The API's start command migrates, seeds (the admin, plus the demo programme into an empty catalogue) and starts the server.
+4. In Razorpay › Webhooks add `https://nocturne-api.onrender.com/api/webhooks/razorpay` with the events `payment.captured` and `payment.failed`.
+
+Why the build commands look the way they do: they delete `node_modules` and any lockfile, then run `npm install --include=dev --no-package-lock --legacy-peer-deps`. Render sets `NODE_ENV=production`, which would otherwise skip TypeScript and `@types/*`, and a lockfile written on Windows or macOS can pin native packages (esbuild, rollup) Linux cannot run. The API build copies `migrations/` into `dist/`; the pool turns on TLS for `render.com` and `sslmode=require` URLs and stays plain for Render's internal URL and local databases. Render's free database expires after 30 days, and free services sleep after 15 idle minutes (the first request then takes a moment).
+
 ## Payments
 
-A booking for a priced event is **held**, not confirmed: the seats are taken off sale at once (so nobody can buy them out from under you) and a payment is opened. The booking is confirmed only when the money is in. If the hold runs out, a sweeper puts the seats back on sale.
+A booking for a priced event is **held**, not confirmed: the seats are taken off sale at once (so nobody can buy them out from under you) and a payment is opened. The booking is confirmed only when the money is in. Holds that run out are released by a sweeper every few seconds and, before any new booking takes seats, by that booking's own transaction, so an abandoned checkout never blocks the next buyer.
 
 ```mermaid
 stateDiagram-v2
@@ -118,6 +145,8 @@ stateDiagram-v2
 ```
 
 `PAYMENT_GATEWAY` chooses how the money moves:
+
+- **`razorpay`** (the Render default): Razorpay Standard Checkout. When the guest presses Pay, `POST /api/payments/orders` checks that the booking is theirs and still held, and creates a Razorpay Order for the amount **in the database** (never one sent by the browser). Checkout returns `order_id`, `payment_id` and a signature; `POST /api/payments/verify` checks `HMAC-SHA256(key_secret, "order_id|payment_id")` in constant time and only then, in one transaction, captures the payment, confirms the booking, issues one ticket per seat and records the notification. An invalid signature is a `400` that changes nothing. `POST /api/webhooks/razorpay` checks `X-Razorpay-Signature` over the raw body and applies `payment.captured` (confirming the booking even if the browser never returned) and `payment.failed` (a "payment didn't go through" notification; the hold stays open). Replays of either are recognised, so tickets and notifications are never duplicated. Missing keys give `503`; a payment is never faked.
 
 - **`sandbox`** (default): a built-in gateway that behaves like a card processor's test mode. Cards are checked with the Luhn digit and answered by number:
 
@@ -213,7 +242,7 @@ Services depend on ports (`UnitOfWork`, `PaymentGateway`, `EmailSender`, `Clock`
 
 ## API
 
-Every route except `/api/health`, `/api/auth/register`, `/api/auth/login` and the gateway webhook needs `Authorization: Bearer <token>`. JSON uses snake_case; prices are rupees as numbers (`1250.5`). The full reference, with every body and problem type, is in **[docs/api.md](docs/api.md)**.
+Every route except `/api/health` (and `/healthz`), `/api/auth/register`, `/api/auth/login`, browsing events and the gateway webhooks needs `Authorization: Bearer <token>`. JSON uses snake_case; prices are rupees as numbers (`1250.5`). The full reference, with every body and problem type, is in **[docs/api.md](docs/api.md)**.
 
 | Method | Path | Who | What |
 | --- | --- | --- | --- |
@@ -221,26 +250,31 @@ Every route except `/api/health`, `/api/auth/register`, `/api/auth/login` and th
 | POST | `/api/auth/register` | anyone | `{full_name, email, password}` → `201 {access_token, token_type, expires_in, user}` |
 | POST | `/api/auth/login` | anyone | Same shape. `429` with `Retry-After` after too many wrong passwords |
 | GET | `/api/auth/me` | signed in | The current account |
-| GET | `/api/events` | signed in | Upcoming events, soonest first. Admins may add `?include_past=true` |
-| GET | `/api/events/search` | signed in | `q`, `name`, `venue`, `category` (repeatable), `date_from`, `date_to`, `price_min`, `price_max` |
-| GET | `/api/events/{id}` | signed in | One event |
+| GET | `/api/events` | anyone | Upcoming events, soonest first. Admins may add `?include_past=true` |
+| GET | `/api/events/search` | anyone | `q`, `name`, `venue`, `category` (repeatable), `date_from`, `date_to`, `price_min`, `price_max` |
+| GET | `/api/events/{id}` | anyone | One event |
 | POST | `/api/events` | admin | Schedule an event → `201` + `Location` |
 | PUT | `/api/events/{id}` | admin | Replace the descriptive fields |
 | DELETE | `/api/events/{id}` | admin | Withdraw it; bookings are cancelled and refunded → `204` |
 | POST | `/api/events/{id}/add-seats` | admin | `{seats: 50}` |
 | POST | `/api/events/{id}/book` | signed in | `{tickets: 2}` → `201` booking: `pending` with a `payment` and `hold_expires_at`, or `confirmed` if free. Honours `Idempotency-Key` |
 | POST | `/api/payments/{id}/confirm` | the booker | `{card: {number, exp_month, exp_year, cvc, holder?}}` or `{otp}` → the booking. Honours `Idempotency-Key` |
+| POST | `/api/payments/orders` | the booker | Razorpay: `{booking_id}` → `201 {key_id, order_id, amount, amount_paise, currency, …}` for a held booking; `409 hold-expired`, `503` without keys |
+| POST | `/api/payments/verify` | the booker | Razorpay: `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` → the confirmed booking; `400 invalid-signature` |
+| POST | `/api/webhooks/razorpay` | Razorpay | Signed webhook (`X-Razorpay-Signature`, raw body): `payment.captured`, `payment.failed` |
 | POST | `/api/payments/{id}/sync` | the booker | Ask the gateway how the payment stands (after Stripe's page) |
 | GET | `/api/payments/{id}/ledger` | admin | Every charge, decline, challenge, refund and void |
 | POST | `/api/payments/webhooks/stripe` | Stripe | Signed webhook (raw body) |
-| GET | `/api/bookings/me` | signed in | Your bookings, newest first |
+| GET | `/api/bookings/me` | signed in | Your bookings, newest first, each with `issued_tickets`: one pass per seat with its code, signed `qr_token` and status |
 | GET | `/api/bookings/{id}` | the booker or an admin | One booking; anyone else gets the same `404` as for an id that does not exist |
 | GET | `/api/bookings` | admin | Every booking with its guest. Filters `event_id`, `status`, `q`; paging `limit`, `offset` |
 | POST | `/api/bookings/{id}/cancel` | the booker | Cancel: an unpaid hold is voided, a paid booking refunded |
 | GET | `/api/notifications` | signed in | Your notifications, newest first, with the unread count. Paging `limit`, `before` |
 | GET | `/api/notifications/unread-count` | signed in | `{unread: 3}`, for the badge |
-| POST | `/api/notifications/{id}/read` | the recipient | Mark one read (repeating it changes nothing) |
-| POST | `/api/notifications/read-all` | signed in | Mark all read → `{unread: 0}` |
+| PATCH | `/api/notifications/{id}/read` | the recipient | Mark one read (repeating it changes nothing); someone else's is a `404`. `POST` also accepted |
+| PATCH | `/api/notifications/read-all` | signed in | Mark all your own read → `{unread: 0}`. `POST` also accepted |
+| POST | `/api/admin/tickets/check-in` | admin | `{code}`: a QR payload (signature checked) or a typed ticket code → `200 {ticket, count}`; `409 already-checked-in` with `checked_in_at`, `409 ticket-cancelled`, `400 invalid-ticket-signature` |
+| GET | `/api/admin/tickets/stats` | admin | `{checked_in, admissible}`, optionally for one `event_id` |
 | GET | `/api/emails` | admin | The email outbox, newest first. Filter `status` (`queued`, `sending`, `sent`, `failed`); paging `limit`, `offset` |
 | GET | `/api/emails/{id}` | admin | One email with its text and HTML bodies |
 | POST | `/api/emails/{id}/retry` | admin | Queue a failed email again with fresh attempts (`409 email-not-failed` otherwise) |
@@ -347,6 +381,8 @@ JUnit and coverage reports, and the Playwright report with traces on failure, ar
 - **Admins cannot cancel a guest's booking.** The brief says only the user who made a booking can cancel it; withdrawing an event is how the house cancels (with refunds).
 - **Full refunds only.** Cancelling refunds the whole booking; there are no partial refunds or cancellation fees.
 - **One currency per deployment** (`PAYMENT_CURRENCY`, rupees by default).
+- **No camera scanning in the browser.** The door panel takes what a hardware scanner types (or a typed code); phone-camera scanning is not built in.
+- **QR passes are on screen and printed from the browser**; there is no PDF download.
 - **The sandbox is a simulation.** It exercises every path (approve, decline, challenge, refund, outage) without moving money; real money needs the Stripe gateway with live keys and Stripe's own compliance steps.
 - **No separate event page.** The booking sheet is the event's detail view; there is no `/events/:id` address to share.
 - **Email is delivered at least once.** If a process dies after the SMTP server accepted an email but before it was marked sent, the email is sent again when its lease runs out. Guests have no email preferences or unsubscribe yet (every email is about a booking they made).
