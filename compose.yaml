@@ -1,12 +1,37 @@
-# The whole stack: PostgreSQL, the API and the web app behind Caddy.
-#   cp .env.example .env   (then set the secrets)
-#   docker compose up --build
-# Open http://localhost:8080
+# The whole stack: PostgreSQL 16, migrations, the API, and the web app behind Nginx.
+#
+#   cp .env.docker.example .env      # then set the secrets
+#   docker compose up --build -d
+#   docker compose --profile seed run --rm seed     # optional: demo programme + box office account
+#
+# Open http://localhost:8080. Emails the app sends land in Mailpit at
+# http://localhost:8025 until SMTP_URL points at a real provider.
+# Backups land in ./backups (see scripts/db).
 name: nocturne
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://nocturne:${POSTGRES_PASSWORD}@db:5432/nocturne
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (at least 32 characters)}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+  CORS_ORIGIN: ${PUBLIC_WEB_URL:-http://localhost:8080}
+  TRUST_PROXY: "1"
+  PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-sandbox}
+  PAYMENT_CURRENCY: ${PAYMENT_CURRENCY:-inr}
+  HOLD_MINUTES: ${HOLD_MINUTES:-10}
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:8080}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  DISPLAY_TIME_ZONE: ${DISPLAY_TIME_ZONE:-Asia/Kolkata}
+  EMAIL_TRANSPORT: smtp
+  SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
+  EMAIL_FROM: ${EMAIL_FROM:-Nocturne <tickets@nocturne.local>}
+  EMAIL_MAX_ATTEMPTS: ${EMAIL_MAX_ATTEMPTS:-6}
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: nocturne
       POSTGRES_USER: nocturne
@@ -17,28 +42,93 @@ services:
       test: ["CMD-SHELL", "pg_isready -U nocturne -d nocturne"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
 
-  api:
-    build: ./api
-    environment:
-      NOCTURNE_DATABASE_URL: postgresql+psycopg://nocturne:${POSTGRES_PASSWORD}@db:5432/nocturne
-      NOCTURNE_JWT_SECRET: ${NOCTURNE_JWT_SECRET:?set NOCTURNE_JWT_SECRET in .env}
-      NOCTURNE_ADMIN_EMAIL: ${NOCTURNE_ADMIN_EMAIL:-host@nocturne.app}
-      NOCTURNE_ADMIN_PASSWORD: ${NOCTURNE_ADMIN_PASSWORD:?set NOCTURNE_ADMIN_PASSWORD in .env}
-      NOCTURNE_SEED_DEMO: ${NOCTURNE_SEED_DEMO:-true}
-      NOCTURNE_CORS_ORIGINS: http://localhost:8080
+  # Applies pending SQL migrations, then exits. The API waits for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: nocturne-api
+    command: ["node", "dist/cli/migrate.js"]
+    environment: *api-env
     depends_on:
       db:
         condition: service_healthy
 
+  api:
+    image: nocturne-api
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+
+  # Catches every email the API sends and shows it at http://localhost:8025.
+  # Point SMTP_URL at your provider (SES, Postmark, Mailgun...) to send for real;
+  # Mailpit then simply receives nothing.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   web:
-    build: ./web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: api:4000
     ports:
       - "${WEB_PORT:-8080}:8080"
     depends_on:
       api:
         condition: service_healthy
+
+  # Dumps the database every BACKUP_INTERVAL_HOURS into ./backups.
+  db-backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'while true; do /scripts/backup.sh || echo "[backup] failed"; sleep $$(( $${BACKUP_INTERVAL_HOURS} * 3600 )); done'
+    environment:
+      DATABASE_URL: postgres://nocturne:${POSTGRES_PASSWORD}@db:5432/nocturne
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    volumes:
+      - ./scripts/db:/scripts:ro
+      - ./backups:/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # docker compose --profile seed run --rm seed
+  seed:
+    image: nocturne-api
+    profiles: ["seed"]
+    command: ["node", "dist/cli/seed.js"]
+    environment:
+      <<: *api-env
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?set SEED_ADMIN_EMAIL in .env}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-House Manager}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:

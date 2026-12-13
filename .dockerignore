@@ -1,0 +1,15 @@
+# The build context is the repository root (npm workspaces share one lockfile).
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+api
+backups
+docs
+tests/e2e/test-results
+tests/e2e/playwright-report
+*.log

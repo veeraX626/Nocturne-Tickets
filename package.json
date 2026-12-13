@@ -1,0 +1,29 @@
+{
+  "name": "nocturne",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Nocturne: book seats for tonight's programme. Express + PostgreSQL API, React + Tailwind SPA.",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "db:migrate": "npm run db:migrate --workspace apps/api",
+    "db:seed": "npm run db:seed --workspace apps/api",
+    "dev:api": "npm run db:migrate --workspace apps/api && npm run dev --workspace apps/api",
+    "dev:web": "npm run dev --workspace apps/web",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "npm run test --workspace apps/api",
+    "test:web": "npm run test --workspace apps/web",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}

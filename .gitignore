@@ -19,8 +19,8 @@ coverage.xml
 
 # Node
 node_modules/
-web/dist/
-web/coverage/
+apps/web/dist/
+apps/web/coverage/
 
 # Editors / OS
 .vscode/
@@ -28,5 +28,20 @@ web/coverage/
 Thumbs.db
 .DS_Store
 api/pytest-report.xml
-web/vitest-report.xml
+apps/web/vitest-report.xml
 .taste-skill/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/
+apps/*/dist/
+apps/*/coverage/
+apps/*/*-report.xml
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+
+# Database dumps from scripts/db/backup.sh
+backups/
+
+# Emails written by EMAIL_TRANSPORT=file in development
+outbox/
