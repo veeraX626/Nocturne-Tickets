@@ -16,7 +16,7 @@ describe("configuration", () => {
     expect(config.bcryptRounds).toBe(12);
     expect(config.login).toEqual({ attempts: 10, windowSeconds: 900 });
     expect(config.payments.gateway).toBe("sandbox");
-    expect(config.payments.holdMinutes).toBe(10);
+    expect(config.payments.holdMinutes).toBe(5);
     expect(config.payments.currency).toBe("inr");
   });
 

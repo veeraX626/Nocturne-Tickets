@@ -101,7 +101,7 @@ describe("GET /api/events/search", () => {
     expect(JSON.stringify(response.body.errors)).toContain(field);
   });
 
-  it("needs a bearer token", async () => {
-    expect((await request(app).get("/api/events/search?q=x")).status).toBe(401);
+  it("is public: guests search without signing in", async () => {
+    expect((await request(app).get("/api/events/search?q=x")).status).toBe(200);
   });
 });

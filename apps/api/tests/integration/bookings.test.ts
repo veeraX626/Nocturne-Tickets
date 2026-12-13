@@ -34,7 +34,7 @@ describe("POST /api/events/:id/book", () => {
       total_price: 3751.5,
       status: "pending",
       booked_at: "2027-01-01T10:00:00.000Z",
-      hold_expires_at: "2027-01-01T10:10:00.000Z",
+      hold_expires_at: "2027-01-01T10:05:00.000Z", // holds last 5 minutes by default
       cancelled_at: null,
       cancellable: true,
       event: { id: event.id, code: event.code, starts_at: "2027-02-01T14:00:00.000Z", withdrawn: false },

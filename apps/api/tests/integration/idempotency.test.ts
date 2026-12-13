@@ -102,7 +102,8 @@ describe("Idempotency-Key", () => {
     await createEvent(app, admin, { code: "LATER", price: 500, starts_at: "2027-03-01T10:00:00Z" });
     const fresh = await book(event.id, 1, "old-key");
     expect(fresh.headers["idempotent-replayed"]).toBeUndefined();
-    expect(await seatsLeft(event.id)).toBe(8);
+    // The day-old hold lapsed long ago, so booking released its seat first: 10 - 1.
+    expect(await seatsLeft(event.id)).toBe(9);
   });
 
   it("validates the key", async () => {

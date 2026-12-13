@@ -120,8 +120,11 @@ describe("GET /api/events", () => {
     expect(adminView.body.map((e: { code: string }) => e.code)).toEqual(["EARLY", "LATE"]);
   });
 
-  it("needs a bearer token", async () => {
-    expect((await request(app).get("/api/events")).status).toBe(401);
+  it("is public: guests browse without signing in", async () => {
+    await createEvent(app, admin, { code: "PUBLIC" });
+    const response = await request(app).get("/api/events");
+    expect(response.status).toBe(200);
+    expect(response.body.map((e: { code: string }) => e.code)).toContain("PUBLIC");
   });
 });
 
